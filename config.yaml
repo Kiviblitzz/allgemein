@@ -63,10 +63,12 @@ tournament:
   cull_count: 2        # Lowest earners shut down each cycle.
   duplicate_count: 2   # Highest earners cloned into the vacated slots.
 
-  # A clone inherits the winner's full memory and playbooks but starts a new
-  # venture in a different field with revenue at zero. Set to false to have
-  # clones continue the parent's business instead (faster compounding, but the
-  # fleet converges on one idea within a few cycles).
+  # false (default): a clone inherits the winner's full memory and playbooks
+  # but starts a new venture in a different field, with revenue at zero.
+  # true: the clone also inherits the parent's artifacts and continues its
+  # business. Compounds a proven winner harder, at the cost of the fleet
+  # converging on one idea within a few cycles — a single market shift then
+  # takes out everything.
   clone_inherits_venture: false
 
 models:
