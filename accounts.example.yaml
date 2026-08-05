@@ -1,0 +1,43 @@
+# Accounts the bots may use.
+#
+# Copy to accounts.yaml (gitignored) and fill in. Bots cannot create accounts —
+# signup needs an email that receives verification, usually a phone for SMS, and
+# a human agreeing to terms. You provision these once; bots operate them.
+#
+# Passwords are NEVER stored here, only the name of the environment variable
+# holding them. That keeps this file safe to read, diff and commit-check even
+# though it maps the fleet's entire authenticated surface.
+#
+# Every account must be a bot/brand identity, not yours personally. That is what
+# keeps the fleet's activity separable from you if a platform objects later.
+
+accounts:
+  # Accounts any bot may use.
+  shared:
+    - site: github.com
+      username: my-venture-bot
+      password_env: GH_BOT_TOKEN
+      note: "Free tier. Hosts artifacts and Pages sites."
+
+  # Accounts scoped to one bot. Keyed by bot id.
+  bot-01:
+    - site: gumroad.com
+      username: bot01-docs
+      password_env: BOT01_GUMROAD_PW
+      note: "Sells documentation templates. Payouts route to your account."
+
+  # bot-02:
+  #   - site: news.ycombinator.com
+  #     username: bot02-agent
+  #     password_env: BOT02_HN_PW
+  #     note: "Read-only. Posting as a bot violates HN's rules."
+
+# Setup checklist for each account you add:
+#   1. Create it yourself, under a bot or brand name — never your own name.
+#   2. Read the platform's terms on automated access. If they prohibit it, the
+#      account will eventually be banned and any revenue on it evaporates.
+#      Better to know that before a bot builds a venture on it.
+#   3. Put the password in an environment variable, not in this file.
+#   4. Give it the narrowest permissions that work. A bot with a scoped token
+#      that can only write to one repo has a much smaller blast radius than one
+#      holding full account access.

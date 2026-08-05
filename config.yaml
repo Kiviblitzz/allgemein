@@ -88,7 +88,13 @@ models:
 identity:
   # Hard constraints enforced in code, not just prompt text. See fleet/guard.py.
   human_name_blocklist: []        # Add the human's real name(s) here.
-  allow_account_creation: false   # Bots cannot sign up for anything.
+  # Bots cannot create accounts. This is a capability limit before it is a
+  # policy one: signup needs an email that receives verification, usually an
+  # SMS-capable phone, and a human accepting terms. Setting this true only
+  # stops the guard blocking the attempt — it does not make signups succeed,
+  # and most will still die at a CAPTCHA. Provision accounts yourself in
+  # accounts.yaml instead; see accounts.example.yaml.
+  allow_account_creation: false
   require_bot_disclosure: true    # Bots identify as automated in all contact.
 
 revenue:
@@ -102,3 +108,19 @@ transparency:
   activity_log: "logs/activity.jsonl"   # Append-only, every action, all bots.
   digest_dir: "logs/digests"            # One human-readable digest per day.
   digest_hour: 20
+
+browser:
+  # Full browser sessions cost real seconds and credits, so bots are told to
+  # try fetch_page first and escalate only when a page needs rendering or
+  # interaction.
+  headless: true
+  page_timeout_seconds: 30
+
+  # Session state (cookies, local storage) persists per bot under
+  # bots/<id>/.browser, so a login survives to the next working day.
+  persist_sessions: true
+
+  # When a page shows a CAPTCHA, Cloudflare challenge or SMS gate, the tool
+  # says so and tells the bot to stop rather than retry. Those gates exist to
+  # stop automated access; burning credits against them earns nothing.
+  report_walls: true

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
+from .browser import AccountRegistry, BrowserSession, detect_wall, fetch
 from .config import Config
 from .guard import Guard
 from .ledger import Ledger
@@ -155,6 +156,80 @@ def build_tools(cfg: Config, ledger: Ledger, fleet: Fleet, guard: Guard,
             "finish yourself."
         )
 
+    # -- web --------------------------------------------------------------
+
+    accounts = AccountRegistry(cfg.bots_dir.parent / "accounts.yaml")
+    session_holder: dict[str, BrowserSession] = {}
+
+    def _session() -> BrowserSession:
+        if "s" not in session_holder:
+            session_holder["s"] = BrowserSession(
+                bot_id, bot.root / ".browser", headless=True
+            )
+        return session_holder["s"]
+
+    def fetch_page(url: str) -> str:
+        page = fetch(url)
+        log("fetch", {"url": url, "status": page.status})
+        wall = detect_wall(page)
+        if wall:
+            return (
+                f"{page.as_prompt_text(4000)}\n\n"
+                f"This page is refusing automated traffic ({wall}). Escalating to "
+                f"the full browser rarely helps and costs far more. Find another "
+                f"source, or post the finding to the board so no sibling repeats it."
+            )
+        return page.as_prompt_text()
+
+    def browse(url: str) -> str:
+        page = _session().goto(url)
+        log("browse", {"url": url, "status": page.status})
+        wall = detect_wall(page)
+        text = page.as_prompt_text()
+        if wall:
+            text += (
+                f"\n\nThis page is gated by {wall}. That gate exists to stop "
+                f"automated access and you will not get through it. Stop here, "
+                f"post it to the board, and route around it."
+            )
+        return text
+
+    def browser_act(action: str, selector: str = "", value: str = "") -> str:
+        result = _session().act(action, selector, value)
+        log("browser_act", {"action": action, "selector": selector[:80]})
+        return result
+
+    def screenshot(label: str = "page") -> str:
+        safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in label)[:40]
+        path = bot.artifacts_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{safe}.png"
+        return _session().screenshot(path)
+
+    def my_accounts() -> str:
+        return accounts.describe(bot_id)
+
+    def login(site: str) -> str:
+        acct = accounts.find(bot_id, site)
+        if acct is None:
+            return (
+                f"No account provisioned for {site}. You cannot create one — "
+                f"signup requires a real person. Use `handoff` to request it and "
+                f"work on something else in the meantime."
+            )
+        if not acct.usable:
+            return (
+                f"An account for {acct.site} is registered as {acct.username}, but "
+                f"its password env var ${acct.password_env} is unset on this host. "
+                f"Use `handoff` to report it."
+            )
+        log("login_credentials_read", {"site": acct.site, "username": acct.username})
+        return (
+            f"Credentials for {acct.site}: username `{acct.username}`, password is "
+            f"in ${acct.password_env}. Navigate to the login form with `browse`, "
+            f"fill it with `browser_act`, and the session will persist to your next "
+            f"working day — you should not need to do this again.\n"
+            f"This account is a bot identity. Do not present it as a person."
+        )
+
     # -- schemas ----------------------------------------------------------
 
     def _schema(props: dict, required: list[str]) -> dict:
@@ -271,5 +346,83 @@ def build_tools(cfg: Config, ledger: Ledger, fleet: Fleet, guard: Guard,
                 "why_blocked": {"type": "string"},
             }, ["task", "why_blocked"]),
             run=lambda task, why_blocked, **_: handoff(task, why_blocked),
+        ),
+        Tool(
+            name="fetch_page",
+            description=(
+                "Read a URL over plain HTTP. Fast and nearly free — this is how "
+                "you read the web. Use it first; only escalate to `browse` when a "
+                "page genuinely needs JavaScript or you need to interact with it."
+            ),
+            input_schema=_schema({
+                "url": {"type": "string"},
+            }, ["url"]),
+            run=lambda url, **_: fetch_page(url),
+        ),
+        Tool(
+            name="browse",
+            description=(
+                "Open a URL in a real browser: runs JavaScript, returns the "
+                "rendered text and a description of any forms. Costs real seconds "
+                "and credits, so prefer `fetch_page` unless you need rendering or "
+                "are about to interact with the page."
+            ),
+            input_schema=_schema({
+                "url": {"type": "string"},
+            }, ["url"]),
+            run=lambda url, **_: browse(url),
+        ),
+        Tool(
+            name="browser_act",
+            description=(
+                "Interact with the page currently open in your browser: click, "
+                "type, select, press or wait. Call `browse` first to see the "
+                "page's forms and their field names."
+            ),
+            input_schema=_schema({
+                "action": {
+                    "type": "string",
+                    "enum": ["click", "type", "select", "press", "wait"],
+                },
+                "selector": {"type": "string", "description": "CSS selector"},
+                "value": {"type": "string", "description": "Text to type, option to select, or key to press"},
+            }, ["action"]),
+            run=lambda action, selector="", value="", **_: browser_act(
+                action, selector, value
+            ),
+        ),
+        Tool(
+            name="screenshot",
+            description=(
+                "Capture what the browser is currently showing, into your "
+                "artifacts directory. Useful when a page's text extraction is "
+                "confusing and you need to see the layout."
+            ),
+            input_schema=_schema({
+                "label": {"type": "string"},
+            }, []),
+            run=lambda label="page", **_: screenshot(label),
+        ),
+        Tool(
+            name="my_accounts",
+            description=(
+                "The accounts you have been given access to. You cannot create "
+                "accounts — signup requires a real person — so this list is your "
+                "entire authenticated surface."
+            ),
+            input_schema=_schema({}, []),
+            run=lambda **_: my_accounts(),
+        ),
+        Tool(
+            name="login",
+            description=(
+                "Get credentials for a site you have an account on, and how to "
+                "use them. Sessions persist between working days, so you should "
+                "only need this once per site."
+            ),
+            input_schema=_schema({
+                "site": {"type": "string", "description": "Domain, e.g. github.com"},
+            }, ["site"]),
+            run=lambda site, **_: login(site),
         ),
     ]

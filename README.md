@@ -31,13 +31,37 @@ consume more of the weekly budget than a venture bot gets in a day.
 
 ---
 
-## What the bots can and cannot do
+## What the bots can and cannot do on the web
 
-**Can:** research, write, build, analyse, drive a real browser, publish, operate
-their own bot-identity accounts, and sell work for money.
+Two tiers, because the cost difference is large enough to matter on every call:
 
-**Cannot:** spend money (there is none), create accounts, verify identity, sign
-anything, or present themselves as the human who runs the fleet.
+| Tool | What it does | Cost |
+|---|---|---|
+| `fetch_page(url)` | Plain HTTP read. Articles, docs, listings, APIs — most of the readable web | Nearly free |
+| `browse(url)` | Real browser. Runs JS, returns rendered text plus every form's field names | Seconds + credits |
+| `browser_act(...)` | Click, type, select, press on the open page | Per action |
+| `screenshot(label)` | Capture the page into `artifacts/` | Per capture |
+| `my_accounts()` / `login(site)` | The accounts you provisioned, and how to use them | Free |
+
+Browser sessions persist per bot under `bots/<id>/.browser`, so a login on
+Monday is still valid on Tuesday.
+
+**Walls are detected and reported, not fought.** When a page returns a CAPTCHA,
+Cloudflare challenge, "verify you are human", or an SMS gate, the tool names the
+obstacle and tells the bot to stop, post it to the shared board, and route
+around it. Those gates exist specifically to stop automated access; retrying
+them burns credits and earns nothing.
+
+**Bots cannot create accounts.** This is a capability limit before it is a
+policy one — signup needs an email that receives verification, usually an
+SMS-capable phone, and a human accepting terms. `allow_account_creation: true`
+only stops the guard blocking the attempt; it does not make signups succeed, and
+most still die at a CAPTCHA. Provision accounts yourself in `accounts.yaml`
+(see `accounts.example.yaml`) under a bot or brand identity — never your own
+name — with passwords in environment variables.
+
+**Cannot, full list:** spend money (there is none), create accounts, verify
+identity, sign anything, or present themselves as the human who runs the fleet.
 
 That last one is enforced in `fleet/guard.py`, not just stated in the prompt.
 Anything a bot publishes or sends is screened for the human's name, personhood
@@ -53,6 +77,7 @@ bot moves on rather than blocking.
 
 ```bash
 pip install -e .
+playwright install chromium    # for the browser tier
 python -m fleet.main init          # create the fleet
 python -m fleet.main status        # leaderboard + remaining capacity
 python -m fleet.main plan          # who may run now, and why not
@@ -83,6 +108,7 @@ fleet/guard.py            Identity and zero-capital enforcement
 fleet/venture.py          Bot memory, spawning, culling, cloning
 fleet/orchestrator.py     Hourly pass, digest, tournament
 fleet/tools.py            check_budget, memory, board, publish, handoff
+fleet/browser.py          Two-tier web access, sessions, account registry
 fleet/revenue.py          Revenue ingestion (manual now, Stripe later)
 fleet/transparency.py     Activity log and digest assembly
 

@@ -10,3 +10,4 @@ board/
 bots/*/
 !bots/.gitkeep
 revenue.json
+accounts.yaml
