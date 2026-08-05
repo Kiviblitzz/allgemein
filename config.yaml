@@ -1,0 +1,128 @@
+# Fleet configuration.
+# Every number here is tunable without touching code. Defaults are sized for a
+# Claude Max 5x subscription ($100/mo) with zero additional API spend.
+
+fleet:
+  # Number of competing venture bots. Max 5x gives ~120 Sonnet-hours/week;
+  # at 6 bots that's ~2.8 working hours each per day, which is enough to
+  # finish something. Raising this divides the same hours into thinner slices.
+  size: 6
+
+  # Fresh bots spawned at startup get these as starting fields. The
+  # orchestrator picks fields for replacement bots itself at each cull.
+  seed_fields:
+    - "technical writing and documentation as a service"
+    - "data gathering, cleaning and packaging"
+    - "small software tools and automation scripts"
+    - "market and competitor research reports"
+    - "niche curated information products"
+    - "code review, auditing and refactoring services"
+
+budget:
+  # Credits are cost-weighted tokens: 1 credit = 1 Haiku token. See weights
+  # below. This is what makes model choice an economic decision — without the
+  # weighting, a bot has no reason to ever pick a cheaper model.
+  daily_credits_per_bot: 1_500_000
+
+  # Hard ceiling on paid API spend outside the Max subscription, in euros.
+  # 0.0 means subscription-only: when Max limits are exhausted the fleet
+  # pauses rather than falling back to paid models.
+  monthly_eur_cap: 0.0
+
+  # Credits charged per token, by model.
+  model_weights:
+    "claude-haiku-4-5": 1
+    "claude-sonnet-5": 3
+    "claude-opus-5": 5
+    "claude-fable-5": 10
+
+  # Cached input reads at ~0.1x the API price, so it costs a bot ~0.1 credits
+  # per token too. This is what rewards long coherent sessions over many
+  # short ones.
+  cache_read_multiplier: 0.1
+
+  # Reset time (24h clock, local). Balances refill; nothing carries over.
+  reset_hour: 0
+
+schedule:
+  # Claude Max meters active hours with a 5-hour rolling window plus a weekly
+  # cap. Running every bot at once trips the short window even when the weekly
+  # total is fine, so the scheduler staggers them into shifts.
+  weekly_sonnet_hours: 120      # Max 5x. Use 480 for Max 20x.
+  weekly_opus_hours: 10         # Max 5x. Use 40 for Max 20x.
+  rolling_window_hours: 5
+  max_concurrent_bots: 2        # Bots running simultaneously.
+  shift_minutes: 170            # ~2.8h per bot per day.
+
+  # Reserved for the orchestrator's daily digest and biweekly cull. Its hourly
+  # leaderboard pass is plain code and costs no model time at all.
+  orchestrator_daily_minutes: 15
+
+tournament:
+  cycle_days: 14
+  cull_count: 2        # Lowest earners shut down each cycle.
+  duplicate_count: 2   # Highest earners cloned into the vacated slots.
+
+  # false (default): a clone inherits the winner's full memory and playbooks
+  # but starts a new venture in a different field, with revenue at zero.
+  # true: the clone also inherits the parent's artifacts and continues its
+  # business. Compounds a proven winner harder, at the cost of the fleet
+  # converging on one idea within a few cycles — a single market shift then
+  # takes out everything.
+  clone_inherits_venture: false
+
+models:
+  # Only Anthropic models are wired up, because monthly_eur_cap is 0. The
+  # router carries a provider field so adding DeepSeek, Gemini or OpenAI later
+  # is config, not a rewrite.
+  available:
+    - id: "claude-haiku-4-5"
+      provider: "anthropic"
+      use_for: "fetching, parsing, extraction, classification, routine summarising"
+    - id: "claude-sonnet-5"
+      provider: "anthropic"
+      use_for: "building, writing, most real work"
+    - id: "claude-opus-5"
+      provider: "anthropic"
+      use_for: "strategy, hard judgment, diagnosing confusing results"
+  default: "claude-sonnet-5"
+
+identity:
+  # Hard constraints enforced in code, not just prompt text. See fleet/guard.py.
+  human_name_blocklist: []        # Add the human's real name(s) here.
+  # Bots cannot create accounts. This is a capability limit before it is a
+  # policy one: signup needs an email that receives verification, usually an
+  # SMS-capable phone, and a human accepting terms. Setting this true only
+  # stops the guard blocking the attempt — it does not make signups succeed,
+  # and most will still die at a CAPTCHA. Provision accounts yourself in
+  # accounts.yaml instead; see accounts.example.yaml.
+  allow_account_creation: false
+  require_bot_disclosure: true    # Bots identify as automated in all contact.
+
+revenue:
+  # Where the orchestrator reads earnings from. "manual" reads a JSON file the
+  # human updates; swap to "stripe" and set a key when a venture has real rails.
+  source: "manual"
+  manual_file: "revenue.json"
+  poll_minutes: 60
+
+transparency:
+  activity_log: "logs/activity.jsonl"   # Append-only, every action, all bots.
+  digest_dir: "logs/digests"            # One human-readable digest per day.
+  digest_hour: 20
+
+browser:
+  # Full browser sessions cost real seconds and credits, so bots are told to
+  # try fetch_page first and escalate only when a page needs rendering or
+  # interaction.
+  headless: true
+  page_timeout_seconds: 30
+
+  # Session state (cookies, local storage) persists per bot under
+  # bots/<id>/.browser, so a login survives to the next working day.
+  persist_sessions: true
+
+  # When a page shows a CAPTCHA, Cloudflare challenge or SMS gate, the tool
+  # says so and tells the bot to stop rather than retry. Those gates exist to
+  # stop automated access; burning credits against them earns nothing.
+  report_walls: true

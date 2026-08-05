@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Runtime state — bot memory, ledger, logs. Local to each deployment.
+logs/
+board/
+bots/*/
+!bots/.gitkeep
+revenue.json
+accounts.yaml
