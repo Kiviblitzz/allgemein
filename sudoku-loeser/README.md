@@ -27,6 +27,8 @@ im Hauptthread.
   (inklusive Springer, König usw.), Regelverstöße in Rot – auch bei Käfigen, Pfeilen,
   Sandwich-Summen, Linien und allen anderen Regeln. Optional: automatische Kandidaten und
   sofortige Fehleranzeige. Ohne Auswahl hebt ein Druck auf eine Ziffer diese überall hervor.
+  **Kandidaten notieren** schreibt alle noch möglichen Ziffern als Mittel-Notizen in die leeren
+  Zellen (rückgängig machbar).
 - **Tipp** sucht mit dem menschlichen Löser den nächsten Schritt ab dem eigenen Spielstand,
   nennt erst nur die Technik, zeigt sie auf Wunsch auf dem Gitter (mit Kandidaten, Streichungen
   und Ketten) und trägt die gefundene Ziffer ein. **Prüfen** vergleicht mit der Lösung.

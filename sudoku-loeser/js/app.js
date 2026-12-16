@@ -1398,6 +1398,12 @@ function wire() {
     $('bframe').classList.remove('won');
     say('Neu begonnen. „Rückgängig“ holt den alten Stand zurück.');
   };
+  $('b-fill').onclick = () => {
+    if (schro) { say('Bei Schrödinger-Sudokus gibt es keine automatischen Kandidaten.'); return; }
+    const auto = autoCands();
+    change(() => { for (let c = 0; c < P.n; c++) if (P.active[c] && !val(c)) { G.center[c] = auto[c]; G.corner[c] = 0; } });
+    say('Alle möglichen Kandidaten stehen jetzt als Mittelnotizen in den leeren Feldern.');
+  };
   $('b-reveal').onclick = () => {
     if (!SOL) { say('Die Lösung ist noch nicht berechnet.', 'err'); return; }
     change(() => { for (let c = 0; c < P.n; c++) if (P.active[c] && !GV[c]) G.v[c] = SOL[c]; });
