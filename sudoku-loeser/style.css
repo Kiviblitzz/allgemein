@@ -271,6 +271,7 @@ p.sm{margin:0}
 .impside select{min-height:44px;border:2px solid var(--edge);border-radius:10px;background:var(--panel);padding:6px 10px}
 body.dropping::after{content:"Bild hier ablegen";position:fixed;inset:12px;border:4px dashed var(--ink);border-radius:20px;background:light-dark(rgba(255,250,240,.85),rgba(25,24,20,.85));display:flex;align-items:center;justify-content:center;font:800 32px Figtree,sans-serif;z-index:30;pointer-events:none}
 .ulrow{align-items:center}
+.ulrow .btn{flex:0 0 auto;white-space:nowrap}
 #e-note-t.warn{color:light-dark(#b2361f,#ff8a73);font-weight:600}
 .ulrow label{display:flex;align-items:center;gap:8px;font-weight:600;flex:1 1 auto}
 .board .ulimg{opacity:.42;mix-blend-mode:multiply}

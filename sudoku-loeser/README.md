@@ -13,6 +13,18 @@ Reines JavaScript, keine Abhängigkeiten.
 einem eigenen Hintergrund-Thread. Ein Doppelklick auf die Datei geht auch – dann rechnet alles
 im Hauptthread.
 
+**Ohne Internet / als eine Datei:** Im Ordner `offline/` liegt dieselbe Seite fertig gebündelt.
+
+- `offline/sudoku_werkstatt.py` mit Python 3.7 oder neuer starten (`python sudoku_werkstatt.py`).
+  Das Skript enthält die ganze Seite, startet einen kleinen Webserver nur für diesen Rechner
+  (`http://127.0.0.1:8000/`) und öffnet den Browser. Beenden mit Strg+C. Mit `--speichern` schreibt
+  es stattdessen `sudoku-werkstatt.html` neben sich.
+- `offline/sudoku-werkstatt.html` läuft auch einfach per Doppelklick; dann rechnet der Löser im
+  Hauptthread statt im Hintergrund.
+- Ohne die Claude-Ansicht fehlen nur „Mit Claude lesen“ und freie Fragen an Claude; Bilderkennung,
+  Bot-Knöpfe und Vorspielen laufen vollständig im Browser. Neu bauen mit
+  `node tools/build-offline.js`.
+
 ### Spielen
 
 - **Rätsel wählen** öffnet die Bibliothek: ein Beispiel pro Variante (alle eindeutig und ohne
@@ -247,3 +259,4 @@ Bild. Varianten-Elemente (Käfige, Linien, Punkte …) liest nur „Mit Claude l
 | `js/app.js`, `index.html`, `style.css` | Oberfläche: Spielen, Tipps, Lösungsweg, Bibliothek, Editor |
 | `js/worker.js` | Hintergrund-Thread für Löser und Generator |
 | `cli.js` | Kommandozeile |
+| `tools/build-offline.js` | Baut `offline/sudoku-werkstatt.html` und den Python-Starter `offline/sudoku_werkstatt.py` |

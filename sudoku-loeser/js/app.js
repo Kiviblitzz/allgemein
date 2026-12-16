@@ -31,7 +31,7 @@ function getWorker() {
   if (tasks.broken || typeof Worker === 'undefined') return null;
   if (tasks.worker) return tasks.worker;
   try {
-    const w = new Worker('js/worker.js');
+    const w = new Worker(globalThis.SUDOKU_WORKER_URL || 'js/worker.js'); // Einzeldatei-Version setzt eine Blob-Adresse
     w.onmessage = e => {
       const t = tasks.pending.get(e.data.id);
       if (!t) return;
