@@ -27,7 +27,7 @@ const random = opt('--zufall');
 
 if (list) {
   console.log('Beispiele:');
-  for (const e of EXAMPLES) console.log(`  ${e.id.padEnd(24)} ${e.name} – ${e.desc}`);
+  for (const e of EXAMPLES) console.log(`  ${e.id.padEnd(24)} ${e.name}${e.rating ? ' – ' + e.rating : e.desc ? ' – ' + e.desc : ''}`);
   process.exit(0);
 }
 
@@ -48,26 +48,39 @@ if (example) {
 }
 
 function gridText(p, values) {
-  const N = p.N, box = p.def.regions ? null : p.def.box;
-  const ch = v => (v ? (v <= 9 ? String(v) : String.fromCharCode(55 + v)) : '·');
+  const W = p.W, H = p.H, box = p.isStdGrid && !p.def.regions ? p.def.box : null;
+  const ch = c => (!p.active[c] ? ' ' : values[c] > 0 ? p.sym(values[c]) : '·');
   const lines = [];
   const sep = () => {
-    if (!box) return '';
     const parts = [];
-    for (let b = 0; b < N / box[1]; b++) parts.push('-'.repeat(box[1] * 2 + 1));
+    for (let b = 0; b < W / box[1]; b++) parts.push('-'.repeat(box[1] * 2 + 1));
     return '+' + parts.join('+') + '+';
   };
   if (box) lines.push(sep());
-  for (let r = 0; r < N; r++) {
+  for (let r = 0; r < H; r++) {
     let line = box ? '|' : '';
-    for (let c = 0; c < N; c++) {
-      line += ' ' + ch(values[r * N + c]);
+    for (let c = 0; c < W; c++) {
+      line += ' ' + ch(r * W + c);
       if (box && (c + 1) % box[1] === 0) line += ' |';
     }
-    lines.push(line);
+    lines.push(line.replace(/\s+$/, ''));
     if (box && (r + 1) % box[0] === 0) lines.push(sep());
   }
   return lines.join('\n');
+}
+
+// Schrödinger-Sudokus haben ein eigenes Modell (zwei Ziffern in einer Zelle)
+if (input && (typeof input === 'object' ? input : (() => { try { return JSON.parse(input); } catch (e) { return {}; } })()).layout === 'schroedinger') {
+  const def = typeof input === 'object' ? input : JSON.parse(input);
+  const S = SE.schroedinger;
+  const show = vals => { const out = []; for (let r = 0; r < 9; r++) out.push(vals.slice(r * 9, r * 9 + 9).map(m => (m ? S.formatCell(m) : '·').padEnd(4)).join(' ')); return out.join('\n'); };
+  const g = S.parseGivens(def.givens);
+  console.log((def.title || 'Schrödinger-Sudoku') + '\n\nAusgangslage:\n' + show(g));
+  const res = S.search(g, 2, { maxNodes: 2000000 });
+  if (!res.count) { console.log('\nDas Rätsel hat keine Lösung.'); process.exit(1); }
+  if (res.count > 1) console.log('\nAchtung: Das Rätsel hat mehr als eine Lösung.');
+  console.log('\nLösung (per Backtracking, ohne menschliche Schritte):\n' + show(res.solution));
+  process.exit(0);
 }
 
 const r = SE.solve(input, { allowGuess: !noGuess });

@@ -5,13 +5,13 @@
 'use strict';
 const SE = globalThis.SudokuEngine;
 const { bit, pop, digitsOf, lowDigit, compile, State, T, techUtil,
-  cageAnalysis, sumAnalysis, relGroupAnalysis, verifyComplete } = SE;
+  cageAnalysis, sumAnalysis, relGroupAnalysis, exactAnalysis, verifyComplete } = SE;
 
 const LEVEL_NAMES = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer', 4: 'Sehr schwer', 5: 'Extrem', 6: 'Nur mit Raten' };
 
 const TECH_ORDER = [
   'fullHouse', 'nakedSingle', 'hiddenSingle',
-  'relations', 'cageCombos', 'sums',
+  'relations', 'cageCombos', 'sums', 'variantRules',
   'lockedCandidates', 'innies', 'relChains',
   'nakedPair', 'hiddenPair', 'nakedTriple', 'hiddenTriple', 'phistomefel',
   'xWing', 'turbot', 'xyWing',
@@ -36,6 +36,7 @@ function bruteForce(p, st0, limit = 2, opts = {}) {
     ...p.relGroups.map(g => ({ t: 'rel', g, cells: g.cells })),
     ...p.cages.map(sc => ({ t: sc.distinct ? 'cage' : 'sum', sc, cells: sc.cells })),
     ...p.otherSums.map(sc => ({ t: 'sum', sc, cells: sc.cells })),
+    ...p.exacts.map(ex => ({ t: 'ex', ex, cells: ex.cells })),
   ];
   const quiet = new Map(); // Bedingung → Zustands-Hash, bei dem sie nichts mehr bringt
   const hashOf = (st, cells) => {
@@ -59,8 +60,8 @@ function bruteForce(p, st0, limit = 2, opts = {}) {
           if (st.values[c]) placed |= bit(st.values[c]);
           else { const m = st.cands[c]; twice |= once & m; once |= m; }
         }
-        if ((once | placed) !== p.full) return false;
-        let hs = once & ~twice & ~placed;
+        if (((once | placed) & h.need) !== h.need) return false;
+        let hs = once & ~twice & ~placed & h.need;
         while (hs) {
           const b = hs & -hs; hs &= hs - 1;
           const d = 32 - Math.clz32(b);
@@ -74,7 +75,7 @@ function bruteForce(p, st0, limit = 2, opts = {}) {
       for (const k of cons) {
         const hv = hashOf(st, k.cells);
         if (quiet.get(k) === hv) continue;
-        const r = k.t === 'rel' ? relGroupAnalysis(st, k.g) : k.t === 'cage' ? cageAnalysis(st, k.sc) : sumAnalysis(st, k.sc, 20000);
+        const r = k.t === 'rel' ? relGroupAnalysis(st, k.g) : k.t === 'cage' ? cageAnalysis(st, k.sc) : k.t === 'ex' ? exactAnalysis(st, k.ex) : sumAnalysis(st, k.sc, 20000);
         if (!r.ok) return false;
         if (r.elim.length) { for (const e of r.elim) st.elim(e.cell, e.digit); changed = true; }
         else quiet.set(k, hv);

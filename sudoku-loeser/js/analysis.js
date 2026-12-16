@@ -274,10 +274,118 @@ function relExactAnalysis(st, cells, rels, budget = 20000) {
   return { ok: true, elim, exact: !exhausted };
 }
 
+/* ---------- Exakte Regeln (Sandwich, Hochhaus, Linien …) ---------- */
+
+/** Folge über ein volles Haus mit Zustandsautomat: dynamische Programmierung über (benutzte Ziffern, Zustand). */
+function seqSupport(st, ex, masks, budget) {
+  const m = ex.cells.length;
+  const memo = new Map(), sup = new Int32Array(m);
+  let nodes = 0, exhausted = false;
+  const rec = (i, used, s) => {
+    if (i === m) return ex.accept(s);
+    const key = (s * 32 + i) * 65536 + used;
+    const hit = memo.get(key);
+    if (hit !== undefined) return hit;
+    if (++nodes > budget) { exhausted = true; return false; }
+    let ok = false;
+    let mk = masks[i] & ~(ex.distinct ? used : 0);
+    while (mk) {
+      const b = mk & -mk; mk &= mk - 1;
+      const d = 32 - Math.clz32(b);
+      const s2 = ex.step(s, d, i);
+      if (s2 < 0) continue;
+      if (rec(i + 1, used | b, s2)) { sup[i] |= b; ok = true; }
+      if (exhausted) return false;
+    }
+    memo.set(key, ok);
+    return ok;
+  };
+  const any = rec(0, 0, ex.init);
+  if (exhausted) return null;
+  return any ? sup : new Int32Array(m);
+}
+
+/** Beliebige Zellen: Tiefensuche mit Teilprüfung; sich sehende Zellen sind verschieden. */
+function dfsSupport(st, ex, masks, budget) {
+  const p = st.p, n = p.n, cells = ex.cells, m = cells.length;
+  const order = ex.order || [...Array(m).keys()];
+  const vals = new Int8Array(m), sup = new Int32Array(m);
+  const blockers = order.map((idx, t) => {
+    const out = [];
+    for (let u = 0; u < t; u++) if (ex.distinct || p.sees[cells[idx] * n + cells[order[u]]]) out.push(order[u]);
+    return out;
+  });
+  let nodes = 0, exhausted = false, fixI = -1, fixD = 0;
+  const dfs = t => {
+    if (++nodes > budget) { exhausted = true; return false; }
+    if (t === m) return ex.check(vals);
+    const idx = order[t];
+    let mk = masks[idx];
+    if (idx === fixI) mk &= bit(fixD);
+    for (const u of blockers[t]) mk &= ~bit(vals[u]);
+    while (mk) {
+      const b = mk & -mk; mk &= mk - 1;
+      vals[idx] = 32 - Math.clz32(b);
+      if ((!ex.partial || ex.partial(vals)) && dfs(t + 1)) return true;
+      if (exhausted) { vals[idx] = 0; return false; }
+    }
+    vals[idx] = 0;
+    return false;
+  };
+  for (let i = 0; i < m; i++) {
+    for (const d of digitsOf(masks[i])) {
+      if (sup[i] & bit(d)) continue;
+      fixI = i; fixD = d;
+      vals.fill(0);
+      if (dfs(0)) { for (let u = 0; u < m; u++) sup[u] |= bit(vals[u]); }
+      else if (exhausted) return null;
+    }
+  }
+  return sup;
+}
+
+/** Wertet eine exakte Regel aus: welche Kandidaten passen in keine gültige Belegung? */
+function exactAnalysis(st, ex, budget) {
+  const masks = ex.cells.map(c => st.mask(c));
+  if (masks.some(x => !x)) return { ok: false };
+  const key = masks.join(',');
+  const cache = ex._cache || (ex._cache = new Map());
+  let sup = cache.get(key);
+  if (sup === undefined) {
+    sup = ex.type === 'seq' ? seqSupport(st, ex, masks, budget || 400000) : dfsSupport(st, ex, masks, budget || 60000);
+    if (cache.size > 400) cache.clear();
+    cache.set(key, sup);
+  }
+  if (!sup) return { ok: true, elim: [], exact: false };
+  const elim = [];
+  for (let i = 0; i < ex.cells.length; i++) {
+    if (!sup[i]) return { ok: false };
+    const c = ex.cells[i];
+    if (st.values[c]) continue;
+    for (const d of digitsOf(st.cands[c] & ~sup[i])) elim.push({ cell: c, digit: d });
+  }
+  return { ok: true, elim, exact: true, sup };
+}
+
+function exactHolds(ex, values) {
+  const v = ex.cells.map(c => values[c]);
+  if (ex.type === 'seq') {
+    let s = ex.init, used = 0;
+    for (let i = 0; i < v.length; i++) {
+      if (ex.distinct) { if (used & bit(v[i])) return false; used |= bit(v[i]); }
+      s = ex.step(s, v[i], i);
+      if (s < 0) return false;
+    }
+    return ex.accept(s);
+  }
+  const vals = Int8Array.from(v);
+  return (!ex.partial || ex.partial(vals)) && ex.check(vals);
+}
+
 /** Prüft ein vollständig ausgefülltes Gitter gegen alle Regeln. */
 function verifyComplete(p, values) {
   const n = p.n;
-  for (let c = 0; c < n; c++) if (!values[c]) return false;
+  for (let c = 0; c < n; c++) if (p.active[c] && !(values[c] > 0)) return false;
   for (let c = 0; c < n; c++) for (const q of p.peers[c]) if (q > c && values[q] === values[c]) return false;
   for (const g of p.relGroups) for (const r of g.rels) if (!(r.fwd[values[r.a]] & bit(values[r.b]))) return false;
   for (const sc of [...p.cages, ...p.otherSums]) {
@@ -285,9 +393,10 @@ function verifyComplete(p, values) {
     sc.cells.forEach((c, i) => { s += sc.coeffs[i] * values[c]; });
     if (s !== sc.target) return false;
   }
-  for (let c = 0; c < n; c++) if (!(p.initMask[c] & bit(values[c]))) return false;
+  for (let c = 0; c < n; c++) if (p.active[c] && !(p.initMask[c] & bit(values[c]))) return false;
+  for (const ex of p.exacts) if (!exactHolds(ex, values)) return false;
   return true;
 }
 
-Object.assign(SE, { combosFor, findMatching, cageAnalysis, sumAnalysis, relGroupAnalysis, relExactAnalysis, verifyComplete });
+Object.assign(SE, { combosFor, findMatching, cageAnalysis, sumAnalysis, relGroupAnalysis, relExactAnalysis, exactAnalysis, exactHolds, verifyComplete });
 })();

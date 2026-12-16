@@ -1,66 +1,70 @@
 /*
- * Erzeugt die Beispielrätsel (js/examples.js): sucht für jede Variante ein
- * Zufallsrätsel mit passender Schwierigkeit, das ohne Raten lösbar ist.
- * Aufruf: node tools/make-examples.js
+ * Erzeugt die Beispielrätsel (js/examples.js): je Variante ein Zufallsrätsel, das eindeutig und
+ * ohne Raten (und ohne Forcing-Ketten) lösbar ist. Fehlende Logik wird durch zusätzliche Vorgaben
+ * ausgeglichen (siehe gen.humanize).
+ * Aufruf: node tools/make-examples.js [variante,variante,…]
  */
 const fs = require('fs');
 const path = require('path');
 const SE = require('../js/engine-node.js');
 
-const SPECS = [
-  { id: 'klassisch-leicht', name: 'Klassisch · leicht', type: 'classic', levels: [1], opts: { symmetric: true }, desc: 'Nur Einer – zum Kennenlernen.' },
-  { id: 'klassisch-mittel', name: 'Klassisch · mittel', type: 'classic', levels: [2], opts: { symmetric: true }, minSteps: 0, desc: 'Braucht eingesperrte Kandidaten oder Paare.' },
-  { id: 'klassisch-schwer', name: 'Klassisch · schwer', type: 'classic', levels: [3], opts: { symmetric: true }, desc: 'X-Wing, Skyscraper oder XY-Wing.' },
-  { id: 'klassisch-sehr-schwer', name: 'Klassisch · sehr schwer', type: 'classic', levels: [4], opts: { symmetric: true }, desc: 'Fische, Ketten oder Eindeutigkeit.' },
-  { id: 'phistomefel', name: 'Klassisch · Phistomefel-Ring', type: 'classic', levels: [3, 4], opts: {}, seeds: [7691], requires: 'phistomefel', desc: 'Ecken und Ring enthalten dieselben Ziffern.' },
-  { id: 'killer', name: 'Killer', type: 'killer', levels: [2, 3], opts: { maxCage: 4 }, desc: 'Käfig-Summen statt Vorgaben – mit 45-Regel.' },
-  { id: 'killer-gross', name: 'Killer · große Käfige', type: 'killer', levels: [2, 3, 4], opts: { maxCage: 5 }, desc: 'Größere Käfige, mehr Kombinationen.' },
-  { id: 'killer-x', name: 'Killer-X', type: 'killer', levels: [2, 3, 4], opts: { maxCage: 4, base: { diagonal: 'both' } }, desc: 'Killer plus beide Diagonalen.' },
-  { id: 'x-sudoku', name: 'X-Sudoku (Diagonalen)', type: 'x', levels: [1, 2, 3], opts: {}, desc: 'Auch die Diagonalen enthalten 1–9.' },
-  { id: 'windoku', name: 'Windoku (Hyper)', type: 'windoku', levels: [1, 2, 3], opts: {}, desc: 'Vier zusätzliche 3×3-Fenster.' },
-  { id: 'jigsaw', name: 'Jigsaw (Puzzle-Regionen)', type: 'jigsaw', levels: [1, 2, 3], opts: {}, desc: 'Unregelmäßige Regionen statt Blöcken.' },
-  { id: 'anti-springer', name: 'Anti-Springer', type: 'antiknight', levels: [1, 2, 3], opts: {}, desc: 'Gleiche Ziffern dürfen keinen Springerzug entfernt sein.' },
-  { id: 'anti-koenig', name: 'Anti-König', type: 'antiking', levels: [1, 2, 3], opts: {}, desc: 'Gleiche Ziffern berühren sich nicht diagonal.' },
-  { id: 'nicht-benachbart', name: 'Nicht-benachbart', type: 'nonconsec', levels: [1, 2, 3, 4], opts: { keep: 14 }, desc: 'Nachbarzellen enthalten keine aufeinanderfolgenden Ziffern.' },
-  { id: 'thermo', name: 'Thermometer', type: 'thermo', levels: [1, 2, 3], opts: {}, desc: 'Ziffern steigen vom Kolben aus an.' },
-  { id: 'pfeil', name: 'Pfeil', type: 'arrow', levels: [1, 2, 3], opts: {}, desc: 'Kreis = Summe der Pfeilzellen.' },
-  { id: 'kropki', name: 'Kropki (alle Punkte)', type: 'kropki', levels: [1, 2, 3], opts: {}, desc: 'Weiß: aufeinanderfolgend, schwarz: doppelt.' },
-  { id: 'xv', name: 'XV (alle Zeichen)', type: 'xv', levels: [1, 2, 3], opts: {}, desc: 'X: Summe 10, V: Summe 5.' },
-  { id: 'groesser', name: 'Größer/Kleiner', type: 'greater', levels: [1, 2, 3], opts: { frac: 0.45 }, desc: 'Pfeile zeigen auf die kleinere Ziffer.' },
-  { id: 'gerade-ungerade', name: 'Gerade/Ungerade', type: 'evenodd', levels: [1, 2, 3], opts: {}, desc: 'Quadrat: gerade, Kreis: ungerade.' },
-  { id: 'fluesterlinie', name: 'Deutsche Flüsterlinien', type: 'whisper', levels: [1, 2, 3], opts: {}, desc: 'Nachbarn auf der Linie unterscheiden sich um mind. 5.' },
-  { id: 'mini-6x6', name: '6×6 Killer', type: 'killer', levels: [1, 2, 3], opts: { size: 6, maxCage: 3 }, desc: 'Kleines Killer-Sudoku mit 2×3-Blöcken.' },
+const only = process.argv[2] ? process.argv[2].split(',') : null;
+const FILE = path.join(__dirname, '..', 'js', 'examples.js');
+
+// Klassische Schwierigkeitsstufen und ein paar besondere Beispiele
+const EXTRA = [
+  { id: 'klassisch-leicht', name: 'Klassisch · leicht', type: 'classic', cat: 'Grundformen', levels: [1] },
+  { id: 'klassisch-mittel', name: 'Klassisch · mittel', type: 'classic', cat: 'Grundformen', levels: [2] },
+  { id: 'klassisch-schwer', name: 'Klassisch · schwer', type: 'classic', cat: 'Grundformen', levels: [3] },
+  { id: 'klassisch-sehr-schwer', name: 'Klassisch · sehr schwer', type: 'classic', cat: 'Grundformen', levels: [4], plain: true },
+  { id: 'phistomefel', name: 'Klassisch · Phistomefel-Ring', type: 'classic', cat: 'Grundformen', levels: [3, 4], seeds: [7691], requires: 'phistomefel', plain: true },
+  { id: 'killer-x', name: 'Killer-X', type: 'killer', cat: 'Summen', levels: [2, 3, 4], opts: { base: { diagonal: 'both' } } },
+  { id: 'mini-6x6', name: '6×6 Killer', type: 'killer', cat: 'Summen', levels: [1, 2, 3], opts: { size: 6, maxCage: 3 } },
 ];
 
+let old = [];
+try { old = require(FILE); } catch (e) { /* noch keine Datei */ }
+const keep = new Map(old.map(e => [e.id, e]));
+
+const specs = [
+  ...EXTRA,
+  ...SE.gen.VARIANT_LIST.map(v => ({ id: v.id, name: v.name, type: v.id, cat: v.cat, levels: [1, 2, 3, 4, 5] })),
+];
 const out = [];
-for (const spec of SPECS) {
+for (const spec of specs) {
+  if (only && !only.includes(spec.id)) { if (keep.has(spec.id)) out.push(keep.get(spec.id)); continue; }
+  const t0 = Date.now();
+  const typeSeed = [...spec.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 100000;
+  const seeds = [...(spec.seeds || []), ...Array.from({ length: 60 }, (_, i) => typeSeed + i)];
   let found = null;
-  const typeSeed = [...spec.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const seeds = [...(spec.seeds || []), ...Array.from({ length: 300 }, (_, i) => typeSeed + i)];
   for (const seed of seeds) {
-    if (found) break;
-    const g = SE.gen.generate(spec.type, seed, spec.opts);
+    if (Date.now() - t0 > 240000) break;
+    let g;
+    if (spec.type === 'schroedinger') {
+      g = SE.gen.generate('schroedinger', seed);
+      if (g) found = { def: g.def, seed, rating: null };
+      break;
+    }
+    // „plain“: ohne Hilfsvorgaben – das Rätsel muss mit den Vorgaben allein ohne Raten lösbar sein
+    g = SE.gen.generate(spec.type, seed, Object.assign({ humanize: !spec.plain }, spec.opts || {}));
     if (!g) continue;
-    const r = SE.solve(g.def, { allowGuess: false });
+    const r = g.result || SE.solve(g.def, { allowGuess: false, disabled: ['forcing'] });
     if (!r.ok || !r.solved || r.solutionCount !== 1) continue;
     if (!spec.levels.includes(r.rating.level)) continue;
-    if (r.ms > 1500) continue;
     if (spec.requires && !r.steps.some(s => s.tech === spec.requires)) continue;
-    found = { g, r, seed };
+    found = { def: SE.exportDef(Object.assign({}, g.def, { title: spec.name })), seed, rating: r.rating };
   }
-  if (!found) { console.log('✗', spec.id, 'nichts gefunden'); continue; }
-  const def = SE.exportDef(found.g.def);
-  def.title = spec.name;
-  out.push({ id: spec.id, name: spec.name, desc: spec.desc, def });
-  console.log('✓', spec.id.padEnd(22), 'seed', found.seed, found.r.rating.name, '(' + found.r.rating.hardest + ')', found.r.steps.length, 'Schritte', found.r.ms + 'ms');
+  if (!found) { console.log('✗', spec.id, 'nichts gefunden'); if (keep.has(spec.id)) out.push(keep.get(spec.id)); continue; }
+  out.push({ id: spec.id, name: spec.name, cat: spec.cat, def: found.def, rating: found.rating ? found.rating.name : '' });
+  console.log('✓', spec.id.padEnd(22), 'seed', found.seed, found.rating ? found.rating.name + ' (' + found.rating.hardest + ')' : '', (Date.now() - t0) + 'ms');
 }
 
 const js = `/* Beispielrätsel – erzeugt mit tools/make-examples.js (alle eindeutig und ohne Raten lösbar). */
 (function () {
-const EXAMPLES = ${JSON.stringify(out, null, 1)};
-if (typeof module !== 'undefined' && module.exports) module.exports = EXAMPLES;
-else globalThis.SudokuExamples = EXAMPLES;
+const EXAMPLES = ${JSON.stringify(out)};
+if (typeof module !== 'undefined') module.exports = EXAMPLES;
+if (typeof globalThis !== 'undefined') (globalThis.SudokuEngine = globalThis.SudokuEngine || {}).EXAMPLES = EXAMPLES;
 })();
 `;
-fs.writeFileSync(path.join(__dirname, '..', 'js', 'examples.js'), js);
-console.log('geschrieben:', out.length, 'Beispiele');
+fs.writeFileSync(FILE, js);
+console.log(`${out.length} Beispiele geschrieben.`);

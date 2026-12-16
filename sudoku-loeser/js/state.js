@@ -21,6 +21,7 @@ class State {
   static initial(p) {
     const s = new State(p);
     s.cands.set(p.initMask);
+    for (let c = 0; c < p.n; c++) if (!p.active[c]) s.values[c] = -1; // kein Feld
     for (let c = 0; c < p.n; c++) {
       const g = p.givens[c];
       if (!g) continue;
@@ -44,7 +45,7 @@ class State {
   }
 
   /** Kandidatenmaske einer Zelle; gelöste Zellen liefern ihre Ziffer. */
-  mask(c) { const v = this.values[c]; return v ? bit(v) : this.cands[c]; }
+  mask(c) { const v = this.values[c]; return v > 0 ? bit(v) : v < 0 ? 0 : this.cands[c]; }
 
   /** Ziffer setzen und direkte Folgen eintragen (Peers, Nachbar-Beziehungen). */
   place(c, d) {
@@ -84,7 +85,7 @@ class State {
   }
 
   solvedCount() { let k = 0; for (const v of this.values) if (v) k++; return k; }
-  isSolved() { return this.solvedCount() === this.p.n; }
+  isSolved() { return this.solvedCount() === this.p.n; } // inaktive Felder zählen als gelöst
 
   /** Liefert eine Beschreibung des ersten offensichtlichen Widerspruchs oder null. */
   contradiction() {
@@ -94,8 +95,8 @@ class State {
     for (const h of p.fullHouses) {
       let have = 0;
       for (const c of h.cells) have |= this.mask(c);
-      if (have !== p.full) {
-        const d = digitsOf(p.full & ~have)[0];
+      if ((have & h.need) !== h.need) {
+        const d = digitsOf(h.need & ~have)[0];
         return `In ${h.name} ist kein Platz mehr für die ${d}.`;
       }
     }

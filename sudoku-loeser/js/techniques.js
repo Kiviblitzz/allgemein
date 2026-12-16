@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 const SE = globalThis.SudokuEngine;
-const { bit, pop, digitsOf, lowDigit, joinDe, cageAnalysis, sumAnalysis, relGroupAnalysis, relExactAnalysis } = SE;
+const { bit, pop, digitsOf, lowDigit, joinDe, cageAnalysis, sumAnalysis, relGroupAnalysis, relExactAnalysis, exactAnalysis } = SE;
 
 /* ---------- Text-Hilfen ---------- */
 const setText = m => '{' + digitsOf(m).join(',') + '}';
@@ -46,7 +46,7 @@ function fullHouse(st) {
     let free = -1, cnt = 0, have = 0;
     for (const c of h.cells) { if (st.values[c]) have |= bit(st.values[c]); else { cnt++; free = c; } }
     if (cnt !== 1) continue;
-    const m = p.full & ~have;
+    const m = h.need & ~have;
     if (pop(m) !== 1) continue;
     const d = lowDigit(m);
     if (!(st.cands[free] & bit(d))) continue;
@@ -78,7 +78,7 @@ function hiddenSingle(st) {
       if (st.values[c]) placed |= bit(st.values[c]);
       else { const m = st.cands[c]; twice |= once & m; once |= m; }
     }
-    const hs = once & ~twice & ~placed;
+    const hs = once & ~twice & ~placed & h.need;
     if (!hs) continue;
     const d = lowDigit(hs);
     const pos = h.cells.find(c => !st.values[c] && (st.cands[c] & bit(d)));
@@ -141,6 +141,21 @@ function sums(st) {
   return null;
 }
 
+/* Regeln, die nur als Ganzes auswertbar sind (Sandwich, Renban, Hochhaus, Indizierung …) */
+function variantRules(st) {
+  const p = st.p;
+  for (const ex of p.exacts) {
+    if (ex.cells.every(c => st.values[c])) continue;
+    const r = exactAnalysis(st, ex);
+    if (!r.ok) return contradictionStep(`${ex.desc} – nicht erfüllbar.`);
+    if (!r.elim.length) continue;
+    const why = ex.why ? ex.why + ' ' : '';
+    return mk(T.variantRules, `${ex.desc}. ${why}Geht man alle Belegungen durch, die diese Regel erfüllen, kommen manche Kandidaten nie vor ⇒ ${elimSummary(p, r.elim)}`,
+      { name: ex.label, level: ex.level, elim: r.elim, hl: { cells: ex.cells.map(c => ({ c, cls: 'focus' })), cands: hlElims(r.elim), exact: p.exacts.indexOf(ex) } });
+  }
+  return null;
+}
+
 function relChains(st) {
   const p = st.p;
   for (const g of p.relChains) {
@@ -157,7 +172,7 @@ function relChains(st) {
 /* ---------- Eingesperrte Kandidaten (Pointing / Claiming / Käfig) ---------- */
 function lockedCandidates(st) {
   const p = st.p, n = p.n;
-  const groups = p.houseOrder.map(h => ({ h, cells: h.cells, kind: h.kind, name: h.name, digits: h.full ? p.full : 0 }));
+  const groups = p.houseOrder.map(h => ({ h, cells: h.cells, kind: h.kind, name: h.name, digits: h.full ? h.need : 0 }));
   for (const sc of p.cages) {
     if (!sc.distinct) continue;
     const a = cageAnalysis(st, sc);
@@ -357,45 +372,68 @@ function hiddenSubset(k, tech) {
 
 /* ---------- Fische: X-Wing, Swordfish, Jellyfish ---------- */
 const FISH_NAMES = { 2: 'X-Wing', 3: 'Swordfish', 4: 'Jellyfish' };
+/*
+ * Fische werden je Gitter gesucht (Zeilen als Basis, Spalten als Deckung oder umgekehrt).
+ * Jede Zelle eines Gitters liegt in genau einer Deck-Linie; die Deckung wird als Bitmaske geführt.
+ */
+function fishGroups(p) {
+  if (p._fishGroups) return p._fishGroups;
+  const out = [];
+  const tags = [...new Set(p.houses.filter(h => h.grid != null && (h.kind === 'row' || h.kind === 'col')).map(h => h.grid))];
+  for (const g of tags) for (const [bk, ck] of [['row', 'col'], ['col', 'row']]) {
+    const B = p.houses.filter(h => h.grid === g && h.kind === bk && h.full);
+    const C = p.houses.filter(h => h.grid === g && h.kind === ck);
+    if (B.length < 2 || C.length < 2 || C.length > 30) continue;
+    const idx = new Int16Array(p.n).fill(-1);
+    let ok = true;
+    C.forEach((h, j) => { for (const c of h.cells) { if (idx[c] >= 0) ok = false; idx[c] = j; } });
+    const seen = new Uint8Array(p.n);
+    for (const h of B) for (const c of h.cells) { if (seen[c]) ok = false; seen[c] = 1; }
+    if (ok) out.push({ B, C, idx, bk, ck });
+  }
+  return (p._fishGroups = out);
+}
+function fishLines(st, grp, d, max) {
+  const out = [];
+  for (const h of grp.B) {
+    if (!(h.need & bit(d))) continue;
+    let m = 0, placed = false, bad = false;
+    const P = [];
+    for (const c of h.cells) {
+      if (st.values[c] === d) { placed = true; break; }
+      if (st.values[c] || !(st.cands[c] & bit(d))) continue;
+      const j = grp.idx[c];
+      if (j < 0) { bad = true; break; }
+      m |= 1 << j; P.push(c);
+    }
+    if (placed || bad) continue;
+    if (P.length >= 2 && pop(m) <= max) out.push({ h, P, m });
+  }
+  return out;
+}
+const houseList = hs => joinDe(hs.map(h => h.name));
+const lineWord = k => (k === 'row' ? 'Zeilen' : 'Spalten');
 function fish(k, tech) {
   return st => {
-    const p = st.p, N = p.N;
-    for (let d = 1; d <= N; d++) {
-      for (const rowsBase of [true, false]) {
-        const at = (i, j) => (rowsBase ? i * N + j : j * N + i);
-        const lines = [];
-        for (let i = 0; i < N; i++) {
-          let m = 0, placed = false;
-          for (let j = 0; j < N; j++) {
-            const c = at(i, j);
-            if (st.values[c] === d) { placed = true; break; }
-            if (!st.values[c] && (st.cands[c] & bit(d))) m |= 1 << j;
-          }
-          if (placed) continue;
-          const cnt = pop(m);
-          if (cnt >= 2 && cnt <= k) lines.push({ i, m });
-        }
+    const p = st.p;
+    for (let d = 1; d <= p.N; d++) {
+      for (const grp of fishGroups(p)) {
+        const lines = fishLines(st, grp, d, k);
         if (lines.length < k) continue;
         for (const L of combinations(lines, k)) {
           let um = 0;
           for (const l of L) um |= l.m;
           if (pop(um) !== k) continue;
-          const base = new Set(L.map(l => l.i));
-          const covers = [];
-          for (let j = 0; j < N; j++) if (um & (1 << j)) covers.push(j);
+          const covers = grp.C.filter((h, j) => um & (1 << j));
+          const baseCells = new Set(L.flatMap(l => l.P));
           const elim = [];
-          for (const j of covers) for (let i = 0; i < N; i++) {
-            if (base.has(i)) continue;
-            const c = at(i, j);
-            if (!st.values[c] && (st.cands[c] & bit(d))) elim.push({ cell: c, digit: d });
+          for (const h of covers) for (const c of h.cells) {
+            if (!baseCells.has(c) && !st.values[c] && (st.cands[c] & bit(d))) elim.push({ cell: c, digit: d });
           }
           if (!elim.length) continue;
-          const bw = rowsBase ? 'Zeile' : 'Spalte', cw = rowsBase ? 'Spalte' : 'Zeile';
-          const bl = joinDe([...base].sort((a, b) => a - b).map(i => String(i + 1)));
-          const cl = joinDe(covers.map(j => String(j + 1)));
-          const hlc = [];
-          for (const l of L) for (let j = 0; j < N; j++) if (l.m & (1 << j)) hlc.push({ c: at(l.i, j), d, cls: 'focus' });
-          return mk(tech, `${FISH_NAMES[k]} auf ${d}: In ${bw}${k > 1 ? 'n' : ''} ${bl} kann die ${d} nur in den ${cw}n ${cl} stehen. Diese ${cw}n bekommen ihre ${d} also aus diesen ${bw}n ⇒ ${elimSummary(p, elim)}`,
+          elim.sort((a, b) => a.cell - b.cell);
+          const hlc = [...baseCells].map(c => ({ c, d, cls: 'focus' }));
+          return mk(tech, `${FISH_NAMES[k]} auf ${d}: In ${houseList(L.map(l => l.h))} kann die ${d} nur in ${houseList(covers)} stehen. Diese ${lineWord(grp.ck)} bekommen ihre ${d} also aus diesen ${lineWord(grp.bk)} ⇒ ${elimSummary(p, elim)}`,
             { elim, hl: { cands: [...hlc, ...hlElims(elim)] } });
         }
       }
@@ -666,22 +704,10 @@ function bugPlusOne(st, ctx) {
 /* ---------- Finned / Sashimi-Fische ---------- */
 function finnedFish(k, tech) {
   return st => {
-    const p = st.p, n = p.n, N = p.N;
-    for (let d = 1; d <= N; d++) {
-      for (const rowsBase of [true, false]) {
-        const at = (i, j) => (rowsBase ? i * N + j : j * N + i);
-        const lines = [];
-        for (let i = 0; i < N; i++) {
-          let m = 0, placed = false;
-          for (let j = 0; j < N; j++) {
-            const c = at(i, j);
-            if (st.values[c] === d) { placed = true; break; }
-            if (!st.values[c] && (st.cands[c] & bit(d))) m |= 1 << j;
-          }
-          if (placed) continue;
-          const cnt = pop(m);
-          if (cnt >= 2 && cnt <= k + 3) lines.push({ i, m });
-        }
+    const p = st.p, n = p.n;
+    for (let d = 1; d <= p.N; d++) {
+      for (const grp of fishGroups(p)) {
+        const lines = fishLines(st, grp, d, k + 3);
         if (lines.length < k) continue;
         for (const L of combinations(lines, k)) {
           let um = 0;
@@ -689,33 +715,31 @@ function finnedFish(k, tech) {
           const uc = pop(um);
           if (uc <= k || uc > k + 3) continue;
           const cols = [];
-          for (let j = 0; j < N; j++) if (um & (1 << j)) cols.push(j);
-          for (const C of combinations(cols, k)) {
+          for (let j = 0; j < grp.C.length; j++) if (um & (1 << j)) cols.push(j);
+          let baseSet = null;
+          for (const J of combinations(cols, k)) {
             let cm = 0;
-            for (const j of C) cm |= 1 << j;
+            for (const j of J) cm |= 1 << j;
             if (L.some(l => !(l.m & cm))) continue;
             const fins = [];
-            for (const l of L) for (let j = 0; j < N; j++) if ((l.m & ~cm) & (1 << j)) fins.push(at(l.i, j));
+            for (const l of L) for (const c of l.P) if (!(cm & (1 << grp.idx[c]))) fins.push(c);
             if (!fins.length || fins.length > 4) continue;
-            const base = new Set(L.map(l => l.i));
+            if (!baseSet) baseSet = new Set(L.flatMap(l => l.P));
+            const covers = J.map(j => grp.C[j]);
             const elim = [];
-            for (const j of C) for (let i = 0; i < N; i++) {
-              if (base.has(i)) continue;
-              const c = at(i, j);
-              if (st.values[c] || !(st.cands[c] & bit(d))) continue;
+            for (const h of covers) for (const c of h.cells) {
+              if (baseSet.has(c) || st.values[c] || !(st.cands[c] & bit(d))) continue;
               if (fins.every(f => p.sees[f * n + c])) elim.push({ cell: c, digit: d });
             }
             if (!elim.length) continue;
+            elim.sort((a, b) => a.cell - b.cell);
             const sashimi = L.some(l => pop(l.m & cm) < 2);
             const name = `${sashimi ? 'Sashimi' : 'Finned'} ${FISH_NAMES[k]}`;
-            const bw = rowsBase ? 'Zeile' : 'Spalte', cw = rowsBase ? 'Spalte' : 'Zeile';
-            const bl = joinDe([...base].sort((a, b) => a - b).map(i => String(i + 1)));
-            const cl = joinDe(C.map(j => String(j + 1)));
-            const hlc = [];
-            for (const l of L) for (let j = 0; j < N; j++) if ((l.m & cm) & (1 << j)) hlc.push({ c: at(l.i, j), d, cls: 'focus' });
+            const cw = lineWord(grp.ck);
+            const hlc = [...baseSet].filter(c => cm & (1 << grp.idx[c])).map(c => ({ c, d, cls: 'focus' }));
             const finT = fins.length === 1 ? `der Flosse ${p.cn(fins[0])}` : `den Flossen ${cellsText(p, fins)}`;
-            return mk(tech, `${name} auf ${d}: In den ${bw}n ${bl} steht die ${d} in den ${cw}n ${cl} – oder in ${finT}. ` +
-              `Ohne Flosse wäre es ein ${FISH_NAMES[k]}, der die ${d} aus dem Rest dieser ${cw}n entfernt; ist dagegen eine Flosse die ${d}, sind alle Zellen ausgeschlossen, die ${fins.length === 1 ? 'sie' : 'alle Flossen'} sehen. ` +
+            return mk(tech, `${name} auf ${d}: In ${houseList(L.map(l => l.h))} steht die ${d} in ${houseList(covers)} – oder in ${finT}. ` +
+              `Ohne Flosse wäre es ein ${FISH_NAMES[k]}, der die ${d} aus dem Rest dieser ${cw} entfernt; ist dagegen eine Flosse die ${d}, sind alle Zellen ausgeschlossen, die ${fins.length === 1 ? 'sie' : 'alle Flossen'} sehen. ` +
               `In beiden Fällen gilt ⇒ ${elimSummary(p, elim)}`,
             { name, elim, hl: { cands: [...hlc, ...fins.map(c => ({ c, d, cls: 'b' })), ...hlElims(elim)] } });
           }
@@ -746,10 +770,12 @@ function emptyRect(st) {
           for (const [X, Y] of [[lk.a, lk.b], [lk.b, lk.a]]) {
             if (inB.has(X) || inB.has(Y)) continue;
             let Z = -1, how = '';
-            if (p.row(X) === r) { Z = p.row(Y) * N + cc; how = 'row'; }
-            else if (p.col(X) === cc) { Z = r * N + p.col(Y); how = 'col'; }
+            if (p.row(X) === r) { Z = p.cellAt(p.row(Y), cc); how = 'row'; }
+            else if (p.col(X) === cc) { Z = p.cellAt(r, p.col(Y)); how = 'col'; }
             else continue;
-            if (Z === X || Z === Y || inB.has(Z) || st.values[Z] || !(st.cands[Z] & bit(d))) continue;
+            if (Z < 0 || Z === X || Z === Y || inB.has(Z) || st.values[Z] || !(st.cands[Z] & bit(d))) continue;
+            // allgemein prüfen: Z sieht Y, und jede Position im Block wird von X oder Z gesehen
+            if (!p.sees[Z * p.n + Y] || !P.every(q => p.sees[q * p.n + X] || p.sees[q * p.n + Z])) continue;
             const elim = [{ cell: Z, digit: d }];
             const lineX = how === 'row' ? `Zeile ${r + 1}` : `Spalte ${cc + 1}`;
             const lineZ = how === 'row' ? `Spalte ${cc + 1}` : `Zeile ${r + 1}`;
@@ -817,7 +843,7 @@ function phistoSets() {
 }
 function hasStdBoxes9(p) {
   if (p._std9 !== undefined) return p._std9;
-  let ok = p.N === 9;
+  let ok = p.isStdGrid && p.N === 9 && p.G === 9;
   for (let c = 0; ok && c < 81; c++) if (p.boxOf[c] !== ((p.row(c) / 3) | 0) * 3 + ((p.col(c) / 3) | 0)) ok = false;
   return (p._std9 = ok);
 }
@@ -897,6 +923,7 @@ def('sums', 'Summen', 2, sums);
 def('lockedCandidates', 'Eingesperrte Kandidaten', 2, lockedCandidates);
 def('innies', '45-Regel', 2, innies);
 def('relChains', 'Varianten-Kette', 2, relChains);
+def('variantRules', 'Varianten-Regel (ganz)', 2, variantRules);
 def('nakedPair', 'Nacktes Paar', 2, null);
 def('hiddenPair', 'Verstecktes Paar', 2, null);
 def('nakedTriple', 'Nacktes Tripel', 3, null);

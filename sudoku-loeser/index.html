@@ -3,132 +3,171 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sudoku-Löser</title>
-<meta name="claude:search" content="Ein Sudoku-Löser, der Rätsel Schritt für Schritt wie ein Mensch löst und jeden Schritt auf Deutsch erklärt. Man gibt ein Sudoku ein oder lädt ein Beispiel und blättert dann durch den Lösungsweg mit hervorgehobenen Kandidaten. Neben klassischen Sudokus versteht er Killer, X-Sudoku, Jigsaw, Thermometer, Pfeil, Kropki, XV, Größer/Kleiner, Gerade/Ungerade, Flüsterlinien und mehr. Ähnlich einem Sudoku-Helfer oder Lösungs-Trainer.">
+<title>Sudoku-Werkstatt</title>
+<meta name="claude:search" content="Sudoku-Spiel und menschlicher Sudoku-Löser für über 60 Varianten: Killer, Thermo, Pfeil, Sandwich, Kropki, XV, Flüsterlinien, Renban, Samurai, Jigsaw, Doppelgänger, Schrödinger und mehr. Man spielt auf einem großen Gitter mit Ziffern, Eck- und Mittelnotizen, Zellfarben und intelligenten Hervorhebungen, bekommt Tipps mit Erklärung und kann den Lösungsweg Schritt für Schritt ansehen. Ähnlich wie SudokuPad, mit Rätsel-Editor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band top">
-  <div class="wrap">
-    <h1>Sudoku-Löser</h1>
-    <p class="lead">Löst Schritt für Schritt wie ein Mensch und erklärt jeden Schritt: klassisch, Killer, Thermo, Pfeil, Kropki, Jigsaw und mehr.</p>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="5" class="lg-b"/><path d="M11.3 2v28M20.7 2v28M2 11.3h28M2 20.7h28" class="lg-l"/><text x="16" y="21" class="lg-t">7</text></svg>
+    <span>Sudoku-Werkstatt</span>
   </div>
+  <div class="ptitle">
+    <h1 id="p-title">Sudoku</h1>
+    <span id="p-meta"></span>
+  </div>
+  <nav class="topbtns">
+    <button id="b-lib" class="btn">Rätsel<span class="lg"> wählen</span></button>
+    <button id="b-new" class="btn"><span class="lg">Neues </span>Zufallsrätsel</button>
+    <button id="b-edit" class="btn">Bearbeiten</button>
+  </nav>
 </header>
 
-<main class="wrap app">
-  <section class="boardcol" aria-label="Spielfeld">
-    <div class="rules" id="rules"></div>
-    <div class="boardbox"><svg id="board" role="img" aria-label="Sudoku-Gitter"></svg></div>
-
-    <div id="under-edit">
-      <div class="pad" id="pad"></div>
+<main class="wrap">
+  <section class="boardwrap">
+    <div class="bhead">
+      <span id="timer" class="timer">0:00</span>
+      <span id="status" class="status"></span>
     </div>
-
-    <div id="under-solve" hidden>
-      <div class="stepnav">
-        <button id="first" title="Zum Anfang" aria-label="Zum Anfang">«</button>
-        <button id="prev" title="Vorheriger Schritt">‹ Zurück</button>
-        <span id="pos" class="pos"></span>
-        <button id="next" class="primary" title="Nächster Schritt">Weiter ›</button>
-        <button id="last" title="Zum Ende" aria-label="Zum Ende">»</button>
-      </div>
-      <div id="current" class="current" aria-live="polite"></div>
+    <div class="bframe" id="bframe">
+      <svg id="board" class="board" role="img" aria-label="Sudoku-Gitter"></svg>
+    </div>
+    <div id="pv" class="pvbar" hidden>
+      <span id="pv-text"></span>
+      <span class="pvbtns">
+        <button id="pv-prev" class="btn sm" aria-label="Vorheriger Schritt">◀</button>
+        <button id="pv-next" class="btn sm" aria-label="Nächster Schritt">▶</button>
+        <button id="pv-close" class="btn sm">Zurück zum Spiel</button>
+      </span>
     </div>
   </section>
 
-  <section class="panel">
+  <aside class="side">
     <div class="tabs" role="tablist">
-      <button id="tab-edit" role="tab" aria-selected="true">Rätsel</button>
-      <button id="tab-solve" role="tab" aria-selected="false">Lösungsweg</button>
+      <button class="tab on" data-tab="play" role="tab">Spielen</button>
+      <button class="tab" data-tab="rules" role="tab">Regeln</button>
+      <button class="tab" data-tab="path" role="tab">Lösungsweg</button>
+      <button class="tab" data-tab="edit" role="tab" hidden>Editor</button>
     </div>
 
-    <div id="pane-edit" role="tabpanel">
+    <div class="tp" id="t-play">
+      <div class="modes" id="modes">
+        <button data-mode="digit" class="mode on">Ziffer <kbd>Z</kbd></button>
+        <button data-mode="corner" class="mode">Ecke <kbd>X</kbd></button>
+        <button data-mode="center" class="mode">Mitte <kbd>C</kbd></button>
+        <button data-mode="color" class="mode">Farbe <kbd>V</kbd></button>
+      </div>
+      <div id="pad" class="pad"></div>
       <div class="row">
-        <label class="grow">Beispiel
-          <select id="ex-select"></select>
-        </label>
-        <button id="ex-load">Laden</button>
+        <button id="b-undo" class="btn">Rückgängig</button>
+        <button id="b-redo" class="btn">Wiederholen</button>
+        <button id="b-clear" class="btn">Löschen</button>
       </div>
       <div class="row">
-        <label>Größe
-          <select id="new-size">
-            <option value="4">4×4</option>
-            <option value="6">6×6</option>
-            <option value="9" selected>9×9</option>
-          </select>
-        </label>
-        <button id="new-btn">Leeres Gitter</button>
-        <label class="grow">Zufall
-          <select id="rand-type">
-            <option value="classic">Klassisch</option>
-            <option value="killer">Killer</option>
-            <option value="x">X-Sudoku</option>
-            <option value="windoku">Windoku</option>
-            <option value="jigsaw">Jigsaw</option>
-            <option value="antiknight">Anti-Springer</option>
-            <option value="antiking">Anti-König</option>
-            <option value="nonconsec">Nicht-benachbart</option>
-            <option value="thermo">Thermometer</option>
-            <option value="arrow">Pfeil</option>
-            <option value="kropki">Kropki</option>
-            <option value="xv">XV</option>
-            <option value="greater">Größer/Kleiner</option>
-            <option value="evenodd">Gerade/Ungerade</option>
-            <option value="whisper">Flüsterlinien</option>
-          </select>
-        </label>
-        <button id="rand-btn">Erzeugen</button>
+        <button id="b-hint" class="btn primary">Tipp</button>
+        <button id="b-check" class="btn">Prüfen</button>
       </div>
-
-      <h2>Werkzeug</h2>
-      <div class="tools" id="tools" role="radiogroup" aria-label="Werkzeug"></div>
-      <p class="hint" id="tool-hint"></p>
-      <div class="row" id="tool-opts"></div>
-
-      <h2>Regeln</h2>
-      <div class="checks" id="flags"></div>
-
-      <div class="row actions">
-        <button id="undo">Rückgängig</button>
-        <button id="clear">Alles leeren</button>
-        <label class="check"><input type="checkbox" id="allow-guess" checked> Raten als letzten Ausweg erlauben</label>
+      <div id="hint" class="hint" hidden></div>
+      <div id="msg" class="msg" role="status"></div>
+      <fieldset class="opts">
+        <legend>Hilfen</legend>
+        <label><input type="checkbox" id="o-same" checked> Gleiche Ziffern hervorheben</label>
+        <label><input type="checkbox" id="o-seen" checked> Gesehene Zellen tönen</label>
+        <label><input type="checkbox" id="o-conflicts" checked> Regelverstöße rot zeigen</label>
+        <label><input type="checkbox" id="o-clean" checked> Notizen automatisch bereinigen</label>
+        <label><input type="checkbox" id="o-auto"> Kandidaten automatisch anzeigen</label>
+        <label><input type="checkbox" id="o-errors"> Falsche Ziffern sofort zeigen</label>
+        <label id="o-fog-l" hidden><input type="checkbox" id="o-fog" checked> Nebel</label>
+      </fieldset>
+      <div class="row">
+        <button id="b-restart" class="btn">Neu beginnen</button>
+        <button id="b-reveal" class="btn">Lösung eintragen</button>
       </div>
+      <p class="keys">Tastatur: Ziffern tippen · <kbd>Shift</kbd> Ecke · <kbd>Strg</kbd> Mitte · Pfeiltasten bewegen · Ziehen oder <kbd>Strg</kbd>-Klick wählt mehrere Zellen · Doppelklick wählt alle gleichen Ziffern bzw. Farben · <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig</p>
+    </div>
 
-      <details class="io">
-        <summary>Importieren / Exportieren</summary>
-        <p class="hint">JSON (siehe README) oder einfach 81 Ziffern, leere Felder als 0 oder Punkt.</p>
-        <textarea id="io" rows="6" spellcheck="false"></textarea>
+    <div class="tp" id="t-rules" hidden>
+      <ol id="rules" class="rules"></ol>
+      <p id="rinfo" class="rinfo"></p>
+    </div>
+
+    <div class="tp" id="t-path" hidden>
+      <p class="pnote">Der Löser geht vor wie ein Mensch: immer die leichteste Technik zuerst. Klicke einen Schritt an, um ihn auf dem Gitter zu sehen.</p>
+      <div class="row">
+        <button id="b-path" class="btn primary">Lösungsweg berechnen</button>
+        <button id="b-take" class="btn" disabled>Bis hier übernehmen</button>
+      </div>
+      <div id="psum" class="psum"></div>
+      <ol id="steps" class="steps"></ol>
+    </div>
+
+    <div class="tp" id="t-edit" hidden>
+      <div class="egrp">
+        <label for="e-layout" class="lbl">Form</label>
         <div class="row">
-          <button id="export">Exportieren</button>
-          <button id="import">Importieren</button>
-          <button id="copy">Kopieren</button>
+          <select id="e-layout"></select>
+          <button id="e-newgrid" class="btn">Leer anlegen</button>
+        </div>
+      </div>
+      <div class="egrp">
+        <span class="lbl">Werkzeug</span>
+        <div id="e-tools" class="tools"></div>
+        <div class="topts">
+          <select id="e-line" aria-label="Linienart" hidden></select>
+          <select id="e-otype" aria-label="Art des Außenhinweises" hidden>
+            <option value="sandwich">Sandwich</option><option value="skyscraper">Hochhaus</option>
+            <option value="room">Nummerierter Raum</option><option value="outside">Außen-Sudoku</option>
+          </select>
+          <select id="e-lkdir" aria-label="Richtung" hidden>
+            <option value="dr">Richtung ↘</option><option value="dl">Richtung ↙</option><option value="ur">Richtung ↗</option><option value="ul">Richtung ↖</option>
+          </select>
+          <select id="e-ixtype" aria-label="Art der Indizierung" hidden>
+            <option value="col">Spalten-Indizierung</option><option value="row">Zeilen-Indizierung</option><option value="box">Block-Indizierung</option>
+          </select>
+          <select id="e-brush" aria-label="Region" hidden></select>
+          <input id="e-val" type="text" placeholder="Wert" aria-label="Wert" hidden>
+          <button id="e-apply" class="btn" hidden>Auswahl übernehmen</button>
+        </div>
+        <p id="e-help" class="ehelp"></p>
+      </div>
+      <details class="egrp" open>
+        <summary>Zusatzregeln</summary>
+        <div id="e-flags" class="flags"></div>
+      </details>
+      <div id="e-msg" class="msg" role="status"></div>
+      <div class="row">
+        <button id="e-check" class="btn">Eindeutigkeit prüfen</button>
+        <button id="e-play" class="btn primary">Fertig – spielen</button>
+      </div>
+      <details class="egrp">
+        <summary>Import / Export (JSON)</summary>
+        <textarea id="e-json" rows="7" spellcheck="false" aria-label="Rätsel als JSON"></textarea>
+        <div class="row">
+          <button id="e-export" class="btn">Exportieren</button>
+          <button id="e-copy" class="btn">Kopieren</button>
+          <button id="e-import" class="btn">Importieren</button>
         </div>
       </details>
-
-      <button id="solve-btn" class="primary big">Lösen</button>
-      <p id="edit-msg" class="msg" aria-live="polite"></p>
     </div>
-
-    <div id="pane-solve" role="tabpanel" hidden>
-      <div id="summary" class="summary"></div>
-      <label class="check"><input type="checkbox" id="show-cands" checked> Kandidaten zeigen</label>
-      <h2>Alle Schritte</h2>
-      <ol id="steps" class="steps"></ol>
-      <h2>Verwendete Techniken</h2>
-      <div id="stats" class="stats"></div>
-      <button id="back-edit">Rätsel bearbeiten</button>
-    </div>
-  </section>
+  </aside>
 </main>
 
-<footer class="band foot">
-  <div class="wrap">
-    <p>Die Techniken reichen von Einern über Fische und Wings bis zu Ketten. Erst wenn keine logische Technik mehr greift, wird geraten – solche Schritte sind markiert.</p>
+<div id="lib" class="overlay" hidden>
+  <div class="libbox" role="dialog" aria-modal="true" aria-labelledby="lib-h">
+    <div class="libhead">
+      <h2 id="lib-h">Rätsel wählen</h2>
+      <input id="lib-q" type="search" placeholder="Variante suchen …" aria-label="Variante suchen">
+      <button id="lib-close" class="btn">Schließen</button>
+    </div>
+    <p class="libnote">Jedes Beispiel ist eindeutig und ohne Raten lösbar. „Neu“ erzeugt ein frisches Zufallsrätsel derselben Variante.</p>
+    <div id="lib-list" class="liblist"></div>
   </div>
-</footer>
+</div>
+<div id="busy" class="overlay busy" hidden><div class="busybox"><span class="spin"></span><span id="busy-t">Einen Moment …</span><button id="busy-x" class="btn sm">Abbrechen</button></div></div>
 
 <script src="js/core.js"></script>
 <script src="js/state.js"></script>
@@ -137,7 +176,10 @@
 <script src="js/chains.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/generator.js"></script>
+<script src="js/schroedinger.js"></script>
+<script src="js/rules.js"></script>
 <script src="js/examples.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/board.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

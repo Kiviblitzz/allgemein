@@ -1,21 +1,52 @@
 # Sudoku-Löser
 
-Löst Sudokus Schritt für Schritt **wie ein Mensch** und erklärt jeden Schritt auf Deutsch – vom
-Nackten Einer bis zum Phistomefel-Ring. Neben klassischen Sudokus versteht er viele Varianten,
-allen voran **Killer-Sudokus**. Reines JavaScript, keine Abhängigkeiten.
+Spielen und lösen in einem: eine Oberfläche zum Selberlösen (Notizen, Farben, intelligente
+Hervorhebungen, Tipps) und ein Löser, der Schritt für Schritt **wie ein Mensch** vorgeht und
+jeden Schritt auf Deutsch erklärt – vom Nackten Einer bis zum Phistomefel-Ring. Über 60
+Varianten, von Killer über Linien-Sudokus bis Samurai, Doppelgänger und Schrödinger.
+Reines JavaScript, keine Abhängigkeiten.
 
 ## Starten
 
-**Im Browser:** `index.html` öffnen (ein Doppelklick reicht, es braucht keinen Server).
+**Im Browser:** `index.html` öffnen. Am besten über einen kleinen Webserver
+(z. B. `python3 -m http.server` im Ordner `sudoku-loeser`), dann rechnen Löser und Generator in
+einem eigenen Hintergrund-Thread. Ein Doppelklick auf die Datei geht auch – dann rechnet alles
+im Hauptthread.
 
-- Tab **Rätsel**: Beispiel laden, Zufallsrätsel erzeugen oder selbst eingeben. Mit den Werkzeugen
-  setzt man Ziffern, Käfige, Thermometer, Pfeile, Kropki-Punkte, X/V, Größer-Zeichen,
-  Gerade/Ungerade, Flüsterlinien, Palindrome, Summenlinien und eigene Regionen (Jigsaw).
-  Regeln wie Diagonalen, Windoku, Anti-Springer, Anti-König oder Nicht-benachbart sind Schalter.
-- **Lösen** öffnet den Tab **Lösungsweg**: Mit Weiter/Zurück (oder ←/→) geht man durch die
-  Schritte. Das Gitter zeigt die Kandidaten, die beteiligten Zellen und was gestrichen oder
-  gesetzt wird.
-- Unter *Importieren / Exportieren* lässt sich jedes Rätsel als JSON speichern und laden.
+### Spielen
+
+- **Rätsel wählen** öffnet die Bibliothek: ein Beispiel pro Variante (alle eindeutig und ohne
+  Raten lösbar), sortiert nach Gruppen. **Neu** erzeugt ein frisches Zufallsrätsel derselben
+  Variante; der Generator ergänzt so lange Vorgaben, bis es ohne Raten lösbar ist.
+- **Eingabe** wie bei SudokuPad: Zelle antippen oder ziehen (mehrere Zellen), Ziffern über
+  Tastatur oder Tastenfeld. Vier Modi: **Ziffer** (Z), **Ecke** (X, oder Shift+Ziffer),
+  **Mitte** (C, oder Strg+Ziffer), **Farbe** (V) mit neun Farben – mehrere Farben teilen eine
+  Zelle in Tortenstücke. Doppelklick wählt alle Zellen mit derselben Ziffer bzw. Farbe.
+  Leertaste wechselt den Modus, Pfeiltasten bewegen, Strg+Z/Strg+Y für Rückgängig/Wiederholen.
+- **Hervorhebungen:** gleiche Ziffern (auch in Notizen), Zellen, die die gewählte Zelle sieht
+  (inklusive Springer, König usw.), Regelverstöße in Rot – auch bei Käfigen, Pfeilen,
+  Sandwich-Summen, Linien und allen anderen Regeln. Optional: automatische Kandidaten und
+  sofortige Fehleranzeige. Ohne Auswahl hebt ein Druck auf eine Ziffer diese überall hervor.
+- **Tipp** sucht mit dem menschlichen Löser den nächsten Schritt ab dem eigenen Spielstand,
+  nennt erst nur die Technik, zeigt sie auf Wunsch auf dem Gitter (mit Kandidaten, Streichungen
+  und Ketten) und trägt die gefundene Ziffer ein. **Prüfen** vergleicht mit der Lösung.
+- **Regeln** erklärt alle Regeln des geladenen Rätsels in Sätzen.
+- **Lösungsweg** zeigt den kompletten Weg mit Schwierigkeit und Technik-Statistik. Jeder Schritt
+  lässt sich auf dem Gitter ansehen; „Bis hier übernehmen“ trägt den Stand ein.
+- Der Spielstand (inklusive Notizen, Farben und Zeit) bleibt im Browser gespeichert.
+  Hell/Dunkel folgt dem System.
+
+### Eigene Rätsel bauen
+
+**Bearbeiten** öffnet den Editor mit dem aktuellen Rätsel (oder **Leer anlegen** für eine neue
+Form – 4×4 bis 16×16 oder eine der Mehrgitter-Formen). Werkzeuge: Vorgaben, Käfig, Thermometer,
+Pfeil, Summenlinie, alle Linienarten, Kropki weiß/schwarz, X/V, Differenz, Verhältnis,
+Größer/Kleiner, Quadrupel, Gerade/Ungerade, Festung, Extra-Region, Regionen (Jigsaw),
+Außenhinweise (Sandwich, Hochhaus, Nummerierte Räume, Außen-Sudoku), Little Killer,
+Magisches Quadrat, Indizierung und Radierer. Globale Regeln (Diagonalen, Windoku, Anti-Springer,
+Anti-König, Anti-Dame, Non-Consecutive, Disjunkte Gruppen, Torus, Asterisk, Girandola,
+Center Dot, Argyle, Nebel, negative Kropki/XV) sind Schalter. **Eindeutigkeit prüfen** zählt die
+Lösungen und bewertet die Schwierigkeit; JSON lässt sich exportieren und importieren.
 
 **Auf der Kommandozeile** (Node.js ≥ 16):
 
@@ -46,7 +77,8 @@ node test/run-tests.js 8
 ```
 
 Die Tests prüfen alle Beispiele und 8 Zufallsrätsel pro Variante: Jeder Schritt muss zur
-eindeutigen Lösung passen (keine falsche Streichung, kein falsches Setzen).
+eindeutigen Lösung passen (keine falsche Streichung, kein falsches Setzen). Mit
+`node test/run-tests.js 1 alle` laufen alle über 60 Varianten (dauert einige Minuten).
 
 ## Techniken
 
@@ -75,12 +107,29 @@ nachweislich genau eine Lösung haben.
 
 ## Varianten
 
-Klassisch (4×4 bis 16×16), Killer (auch mit Wiederholung im Käfig), Killer-X, X-Sudoku
-(Diagonalen), Windoku/Hyper, Jigsaw (eigene Regionen), Anti-Springer, Anti-König,
-Nicht-benachbart, Disjunkte Gruppen, Thermometer, Pfeil, Kropki (weiß/schwarz, auch „alle Punkte
-gegeben“), XV (auch „alle Zeichen gegeben“), Größer/Kleiner, Gerade/Ungerade, Deutsche
-Flüsterlinien, Palindrome, Summenlinien/Little Killer und zusätzliche Regionen – beliebig
-kombinierbar.
+| Gruppe | Varianten |
+|---|---|
+| Grundformen | Klassisch (4×4 bis 16×16), Chaos/Jigsaw, Toroidal (Wrap-Around, Regionen laufen über den Rand) |
+| Zusatzregionen | X-Sudoku (Diagonalen), Windoku/Hypersudoku, Asterisk, Girandola, Center Dot, Argyle, Disjoint Groups, Extra Regions |
+| Verbote | Anti-Springer, Anti-König, No-Touch, Anti-Dame, Non-Consecutive |
+| Summen | Killer (auch Samurai-Killer), Pfeil, Little Killer, Sandwich, Skyscraper (Hochhaus), Numbered Rooms, Outside |
+| Linien | Thermo, German Whispers, Dutch Whispers, Renban, Palindrom, Region Sum Lines, Nabner, Zipper, Entropic, Modular, Ten Lines, Between, Lockout, Parity |
+| Markierungen | Kropki, Consecutive Pairs, XV, Difference, Ratio, Größer/Kleiner, Quadrupel, Gerade/Ungerade, Fortress |
+| Besondere Regeln | Magic Square, Spalten-/Zeilen-/Block-Indizierung, Fog of War, Doppelgänger, Würfel/3D (Sudo-Cube), Schrödinger |
+| Mehrere Gitter | Samurai (Gattai-5), Gattai-8, Flower, Butterfly, Sohei, Zwilling/Gattai-3 (Overlapping), Clueless 1, Clueless Explosion |
+
+Alle Regeln sind frei kombinierbar (z. B. Killer-X oder Thermo mit Anti-Springer).
+Hinweise zu einzelnen Varianten:
+
+- **Block-Indizierung** ist analog zu Spalten-/Zeilen-Indizierung definiert: Die Ziffer an Position
+  *p* eines markierten Blocks *b* gibt an, an welcher Position von Block *b* die Ziffer *p* steht.
+- **Gattai-8** verwendet eine feste Anordnung aus acht Gittern (oben drei, Mitte zwei, unten drei,
+  jeweils über 3×3-Ecken verbunden).
+- **3D/Cube** ist als Sudo-Cube (3×3×3-Würfel, drei Schichten) umgesetzt.
+- **Schrödinger** (Ziffern 0–9, je Haus eine Zelle mit zwei Ziffern) hat ein eigenes Modell; der
+  Löser prüft und löst es per Backtracking, zeigt aber keinen menschlichen Lösungsweg.
+- **Fog of War** ist eine Spielmechanik: Sichtbar sind die Umgebung der Vorgaben und richtig
+  eingetragener Ziffern. Der Löser selbst sieht das ganze Gitter.
 
 ## JSON-Format
 
@@ -107,9 +156,19 @@ Zellen schreibt man als `"Z3S7"` (Zeile 3, Spalte 7), `"r3c7"` oder `[3, 7]`.
 ```
 
 Weitere Felder: `size`, `box` (z. B. `[2, 3]`), `regions` (81 Zeichen, eine Kennung pro Region),
-`windoku`, `antiKnight`, `antiKing`, `nonConsecutive`, `disjointGroups`,
-`killerDistinct` (Standard `true`), `cageLayout` + `cageSums`, `sums` (Summenlinien,
-`{ "sum": 20, "cells": [...] }`), `palindromes`, `extraRegions`.
+`layout` (`samurai`, `gattai8`, `flower`, `butterfly`, `sohei`, `twin`, `triple`, `clueless`,
+`explosion`, `doppelganger`, `cube`, `schroedinger`), `windoku`, `antiKnight`, `antiKing`,
+`antiQueen` (Liste der Ziffern), `nonConsecutive`, `disjointGroups`, `torus`, `asterisk`,
+`girandola`, `centerDot`, `argyle`, `fog`, `killerDistinct` (Standard `true`),
+`cageLayout` + `cageSums`, `sums` (Summenlinien, `{ "sum": 20, "cells": [...] }`),
+`lines` (`{ "type": "renban", "cells": [...] }`, Typen: `whisper`, `dutch`, `renban`,
+`palindrome`, `regionSum`, `nabner`, `zipper`, `entropic`, `modular`, `ten`, `between`,
+`lockout`, `parity`), `littleKillers` (`{ "at": "Z0S1", "dir": "dr", "sum": 25 }`),
+`outside` (`{ "type": "sandwich", "side": "T", "index": 3, "value": 12 }`, Typen `sandwich`,
+`skyscraper`, `room`, `outside`), `differences`, `ratios`, `quads`, `fortress`, `magic`,
+`indexColumns`/`indexRows`/`indexBoxes`, `extraRegions`. Bei Mehrgitter-Formen ist `givens`
+eine Liste mit einer Zeichenkette pro Gitter. Am einfachsten baut man ein Rätsel im Editor und
+exportiert es.
 Für ein klassisches Rätsel genügt die Ziffernfolge (0 oder `.` für leer).
 
 ## Grenzen
@@ -118,6 +177,12 @@ Die allerschwersten klassischen Rätsel (z. B. „Inkala“ oder „Easter Monst
 minimalen Nicht-benachbart- oder Anti-Springer-Rätsel brauchen trotz Ketten noch einen oder
 mehrere Rateschritte. Diese werden als „Raten (Ausprobieren)“ ausgewiesen. Die Lösung wird
 immer per Backtracking geprüft.
+
+Einige Generatoren brauchen länger (Little Killer, Nummerierte Räume, Sandwich, Gattai-8,
+Clueless), weil sie Hinweise so lange ergänzen, bis das Rätsel eindeutig und ohne Raten lösbar
+ist. Das Erzeugen lässt sich in der Oberfläche jederzeit abbrechen.
+
+Deconstruction-Sudoku ist noch nicht enthalten: Dafür gibt es keine einheitliche Regel.
 
 ## Aufbau
 
@@ -129,7 +194,11 @@ immer per Backtracking geprüft.
 | `js/techniques.js` | Die menschlichen Techniken mit Erklärtexten und Hervorhebungen |
 | `js/chains.js` | X-/XY-Ketten, AIC und Forcing-Ketten |
 | `js/solver.js` | Lösungsschleife, Backtracking, Bewertung |
-| `js/generator.js` | Zufallsrätsel für alle Varianten |
+| `js/generator.js` | Zufallsrätsel für alle Varianten (Katalog `VARIANT_LIST`) |
+| `js/schroedinger.js` | Schrödinger-Sudoku und die gemeinsamen Rechenaufgaben (`runTask`) |
+| `js/rules.js` | Regeltexte für jedes Rätsel |
 | `js/examples.js` | Beispielrätsel (erzeugt mit `tools/make-examples.js`) |
-| `js/ui.js`, `index.html`, `style.css` | Oberfläche |
+| `js/board.js` | Zeichnet das Gitter mit allen Varianten-Elementen als SVG |
+| `js/app.js`, `index.html`, `style.css` | Oberfläche: Spielen, Tipps, Lösungsweg, Bibliothek, Editor |
+| `js/worker.js` | Hintergrund-Thread für Löser und Generator |
 | `cli.js` | Kommandozeile |
