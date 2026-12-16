@@ -409,7 +409,10 @@ async function askClaude(text) {
     let lim = null;
     try { lim = await sample.limits(); } catch (e) { /* egal */ }
     if (lim && lim.tools) opts.tools = TOOLS();
-    const r = await sample([{ role: 'user', content: context() }, ...turns], opts);
+    // Anweisungen und aktueller Stand stehen in der ersten Nutzer-Nachricht (keine zwei Nutzer-Nachrichten hintereinander).
+    const msgs = turns.map(t => ({ role: t.role, content: t.content }));
+    msgs[0].content = context() + '\n\n--- Gespräch ---\n' + msgs[0].content;
+    const r = await sample(msgs, opts);
     turns.push({ role: 'assistant', content: r.text });
     b.className = 'bub bot';
     out.textContent = r.text;
