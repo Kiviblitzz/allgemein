@@ -24,8 +24,9 @@ function createBoard(svg) {
   const rc = c => [(c / W) | 0, c % W];
 
   function setup() {
-    svg.innerHTML = ['bg', 'col', 'hl', 'under', 'grid', 'over', 'fog', 'dig', 'sel'].map(k => `<g class="b-${k}"></g>`).join('');
-    for (const k of ['bg', 'col', 'hl', 'under', 'grid', 'over', 'fog', 'dig', 'sel']) layer[k] = svg.querySelector('.b-' + k);
+    const L = ['bg', 'img', 'col', 'hl', 'under', 'grid', 'over', 'fog', 'dig', 'sel'];
+    svg.innerHTML = L.map(k => `<g class="b-${k}"></g>`).join('');
+    for (const k of L) layer[k] = svg.querySelector('.b-' + k);
   }
 
   /** Umriss einer Zellmenge, nach innen versetzt (Käfige, Auswahl). */
@@ -195,7 +196,16 @@ function createBoard(svg) {
     svg.style.setProperty('--ar', `${vw} / ${vh}`);
     setup();
     buildStatic();
+    drawUnderlay();
   }
+
+  /* ---------- Bildvorlage (Bild-Import) ---------- */
+  let ul = null;
+  function drawUnderlay() {
+    if (!layer.img) return;
+    layer.img.innerHTML = ul && p ? `<image href="${esc(ul)}" x="${X(0)}" y="${Y(0)}" width="${W * S}" height="${H * S}" preserveAspectRatio="none" class="ulimg"/>` : '';
+  }
+  function setUnderlay(url) { ul = url || null; drawUnderlay(); }
 
   /* ---------- dynamische Teile ---------- */
   const COLORS = 9;
@@ -332,7 +342,7 @@ function createBoard(svg) {
     return { c: c >= 0 && p.active[c] ? c : -1, row, col, fx: gx - col, fy: gy - row, inside };
   }
 
-  return { setPuzzle, render, hit, get puzzle() { return p; }, S };
+  return { setPuzzle, setUnderlay, render, hit, get puzzle() { return p; }, S };
 }
 
 SE.createBoard = createBoard;

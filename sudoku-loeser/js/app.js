@@ -631,23 +631,26 @@ function onKey(e) {
 }
 
 /* ---------- Vorschau von Lösungsschritten ---------- */
-function startPreview(list, idx, src) {
-  preview = { list, idx, src };
+function startPreview(list, idx, src, hooks = {}) {
+  if (preview && preview.onStop && preview.src !== src) { const f = preview.onStop; preview.onStop = null; f(); }
+  preview = Object.assign({ list, idx, src }, hooks);
   $('pv').hidden = false;
   showPreviewStep();
 }
 function showPreviewStep() {
   const s = preview.list[preview.idx];
-  $('pv-text').textContent = `${preview.src === 'hint' ? 'Tipp' : 'Schritt'} ${preview.idx + 1} von ${preview.list.length}: ${s.name}`;
-  $('pv-prev').disabled = preview.idx === 0;
-  $('pv-next').disabled = preview.idx === preview.list.length - 1;
+  const lab = preview.src === 'hint' ? 'Tipp' : preview.src === 'bot' ? 'Bot · Schritt' : 'Schritt';
+  $('pv-text').textContent = `${lab} ${preview.idx + 1} von ${preview.list.length}: ${s.name}`;
+  $('pv-prev').disabled = preview.idx === 0 || !!preview.locked;
+  $('pv-next').disabled = preview.idx === preview.list.length - 1 || !!preview.locked;
   if (preview.src === 'path') {
     pathIdx = preview.idx;
     for (const li of $('steps').children) li.classList.toggle('on', +li.dataset.i === pathIdx);
     const li = $('steps').querySelector(`li[data-i="${pathIdx}"]`);
     if (li) li.scrollIntoView({ block: 'nearest' });
     $('b-take').disabled = false;
-  } else showHintStep();
+  } else if (preview.src === 'hint') showHintStep();
+  else if (preview.onShow) preview.onShow(preview.idx);
   render();
 }
 function stepPreview(dir) {
@@ -659,7 +662,9 @@ function stepPreview(dir) {
 }
 function stopPreview() {
   if (!preview) return;
+  const stopHook = preview.onStop;
   preview = null;
+  if (stopHook) stopHook();
   $('pv').hidden = true;
   for (const li of $('steps').children) li.classList.remove('on');
   render();
@@ -919,7 +924,7 @@ function unbusy() { $('busy').hidden = true; }
 /* ---------- Reiter ---------- */
 function setTab(t) {
   for (const b of document.querySelectorAll('.tab')) { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-  for (const id of ['play', 'rules', 'path', 'edit']) $('t-' + id).hidden = id !== t;
+  for (const id of ['play', 'bot', 'rules', 'path', 'edit']) $('t-' + id).hidden = id !== t;
   if (t !== 'path' && preview && preview.src === 'path') stopPreview();
 }
 
@@ -927,6 +932,8 @@ function setTab(t) {
  *  Editor
  * ===================================================================== */
 let editing = false, E = null, EP = null, tool = 'given', esel = new Set(), epath = null, ehist = [], epaint = null;
+let emarks = null;   // Markierungen aus dem Bild-Import: Zelle → { cls, d }
+let eunderlay = null;
 const TOOLS = [
   { id: 'given', label: 'Vorgaben', help: 'Zellen wählen und Ziffern tippen. Entf löscht.' },
   { id: 'cage', label: 'Käfig', val: 'Summe', apply: true, help: 'Zellen ziehen, Summe eingeben, dann Enter oder „Auswahl übernehmen“.' },
@@ -964,8 +971,9 @@ function enterEditor() {
   stopPreview(); closeHint(); closeLib();
   try { E = SE.normalizeDef(schro ? { size: 9 } : SE.exportDef(D)); } catch (e) { E = SE.normalizeDef({ size: 9 }); }
   editing = true; ehist = []; esel = new Set(); epath = null;
+  emarks = null; board.setUnderlay(null); $('e-ul').hidden = true; $('e-note').hidden = true;
   document.body.classList.add('editing');
-  for (const b of document.querySelectorAll('.tab')) b.hidden = b.dataset.tab === 'play' || b.dataset.tab === 'path';
+  for (const b of document.querySelectorAll('.tab')) b.hidden = b.dataset.tab === 'play' || b.dataset.tab === 'path' || b.dataset.tab === 'bot';
   document.querySelector('.tab[data-tab="edit"]').hidden = false;
   $('b-edit').textContent = 'Spielen';
   setTab('edit');
@@ -982,6 +990,7 @@ function leaveEditor(load = true) {
     try { SE.compile(SE.normalizeDef(SE.exportDef(E))); } catch (e) { emsg('Noch nicht spielbar: ' + e.message, 'err'); return; }
   }
   editing = false;
+  emarks = null; board.setUnderlay(null); $('e-ul').hidden = true; $('e-note').hidden = true;
   document.body.classList.remove('editing');
   for (const b of document.querySelectorAll('.tab')) b.hidden = b.dataset.tab === 'edit';
   $('b-edit').textContent = 'Bearbeiten';
@@ -991,6 +1000,25 @@ function leaveEditor(load = true) {
     def.title = def.title || 'Eigenes Rätsel';
     if (!loadDef(def, { variant: '' })) { board.setPuzzle(P); render(); }
   } else if (P) { board.setPuzzle(P); renderHeader(); clockRun(!clock.done); render(); }
+}
+/** Öffnet eine Definition im Editor (z. B. aus dem Bild-Import), mit Bildvorlage und Markierungen. */
+function openInEditor(def, o = {}) {
+  let nd;
+  try { nd = SE.normalizeDef(def); SE.compile(nd); } catch (e) { return e.message; }
+  if (!editing) enterEditor();
+  pushEdit();
+  E = nd;
+  emarks = o.marks || null;
+  eunderlay = o.underlay || null;
+  board.setUnderlay(eunderlay);
+  $('e-ul').hidden = !eunderlay;
+  $('e-ulc').checked = !!eunderlay;
+  fillLayouts(); buildFlags(); setTool('given');
+  rebuild();
+  $('e-note').hidden = !o.note;
+  $('e-note-t').textContent = o.note || '';
+  $('e-note-t').className = o.cls === 'err' ? 'warn' : '';
+  return null;
 }
 function fillLayouts() {
   const s = $('e-layout');
@@ -1072,9 +1100,15 @@ function renderEditor() {
     if (!v || c >= EP.n || !EP.active[c]) continue;
     for (const q of EP.peers[c]) if (q > c && E.givens[q] === v) { dup.add(c); dup.add(q); }
   }
+  let hl = null;
+  if (emarks) {
+    const cells = [];
+    for (const [c, m] of emarks) if (c < EP.n && (E.givens[c] || 0) === m.d) cells.push({ c, cls: m.cls });
+    hl = { cells };
+  }
   board.render({
     value: c => (EP.active[c] ? E.givens[c] || 0 : 0), given: () => true,
-    sel: esel, cursor, showCursor: kbdNav, conflicts: dup, pathPreview: epath,
+    sel: esel, cursor, showCursor: kbdNav, conflicts: dup, pathPreview: epath, hl,
     regionNums: tool === 'region' ? (E.regions || EP.boxOf) : null,
   });
   $('status').textContent = 'Editor';
@@ -1434,6 +1468,9 @@ function wire() {
   $('e-apply').onclick = applySelection;
   $('e-check').onclick = editorCheck;
   $('e-play').onclick = () => leaveEditor(true);
+  $('e-play2').onclick = () => leaveEditor(true);
+  $('e-ulc').addEventListener('change', () => { board.setUnderlay($('e-ulc').checked ? eunderlay : null); });
+  $('e-unmark').onclick = () => { emarks = null; renderEditor(); };
   $('e-export').onclick = () => { $('e-json').value = JSON.stringify(SE.exportDef(E)); };
   $('e-copy').onclick = async () => {
     const text = JSON.stringify(SE.exportDef(E));
@@ -1442,7 +1479,10 @@ function wire() {
   };
   $('e-import').onclick = () => {
     let obj;
-    try { obj = JSON.parse($('e-json').value); } catch (e) { emsg('Kein gültiges JSON: ' + e.message, 'err'); return; }
+    const txt = $('e-json').value.trim();
+    if (!txt) { emsg('Erst Text einfügen: JSON oder eine Ziffernfolge wie 53..7....', 'err'); return; }
+    if (txt.startsWith('{')) { try { obj = JSON.parse(txt); } catch (e) { emsg('Kein gültiges JSON: ' + e.message, 'err'); return; } }
+    else obj = { givens: txt.replace(/-{3,}/g, '').replace(/[\s|+,]/g, '').replace(/[-0]/g, '.') };
     if (obj && obj.layout === 'schroedinger') { leaveEditor(false); loadDef(obj, {}); return; }
     try { const nd = SE.normalizeDef(obj); SE.compile(nd); pushEdit(); E = nd; fillLayouts(); buildFlags(); setTool(tool); rebuild(); emsg('Importiert.', 'ok'); } catch (e) { emsg(e.message, 'err'); }
   };
@@ -1450,6 +1490,30 @@ function wire() {
   window.addEventListener('pagehide', saveNow);
   setInterval(() => { if (P && !editing) $('timer').textContent = fmtTime(clockNow()); }, 500);
 }
+
+/* ---------- Schnittstelle für Bild-Import und Bot ---------- */
+let claudeP = null;
+function claudeSample() {
+  if (!claudeP) {
+    const c = globalThis.claude;
+    claudeP = c && typeof c.use === 'function' ? Promise.resolve().then(() => c.use('sample')).catch(() => null) : Promise.resolve(null);
+  }
+  return claudeP;
+}
+SE.app = {
+  get P() { return P; }, get G() { return G; }, get GV() { return GV; }, get SOL() { return SOL; },
+  get solInfo() { return solInfo; }, get schro() { return schro; }, get D() { return D; }, get meta() { return meta; },
+  get editing() { return editing; }, get sel() { return sel; }, get done() { return clock.done; }, get preview() { return preview; },
+  get opts() { return opts; },
+  exported, val, loadDef, runTask, cancelTasks, change, render, say, autoCands, wrongSet, conflicts, variantName,
+  startPreview, stopPreview, setTab, busy, unbusy, closeHint, openInEditor, leaveEditor,
+  claude: claudeSample,
+  flash(hl) { flashHl = hl; render(); },
+  showWrong(set) { flashWrong = set; render(); },
+  select(cells) { sel = new Set(cells); if (cells.length) cursor = cells[0]; padFocus = null; render(); },
+  place(list) { change(() => { for (const o of list) { G.v[o.cell] = o.digit; if (opts.clean) cleanNotes([o.cell], o.digit); } }); },
+  clearCells(cells) { change(() => { for (const c of cells) G.v[c] = 0; }); },
+};
 
 function boot() {
   board = SE.createBoard($('board'));

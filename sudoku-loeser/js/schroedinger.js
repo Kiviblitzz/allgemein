@@ -167,7 +167,8 @@ SE.runTask = function (cmd, args) {
     if (bad) return { error: bad, steps: [] };
     const techs = SE.TECH_ORDER.map(id => SE.T[id]).filter(Boolean);
     const steps = [];
-    while (!st.isSolved() && steps.length < 80) {
+    const max = args.all ? 4000 : 80;
+    while (!st.isSolved() && steps.length < max) {
       let step = null;
       for (const t of techs) { step = t.run(st, ctx); if (step) break; }
       if (!step) break;
@@ -175,7 +176,7 @@ SE.runTask = function (cmd, args) {
       step.before = st.snapshot();
       st.apply(step);
       steps.push({ tech: step.tech, name: step.name, level: step.level, text: step.text, place: step.place, elim: step.elim, hl: step.hl, before: step.before });
-      if (step.place.length) break;
+      if (step.place.length && !args.all) break;
     }
     return { steps, solved: st.isSolved() };
   }

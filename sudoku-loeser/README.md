@@ -38,6 +38,41 @@ im Hauptthread.
 - Der Spielstand (inklusive Notizen, Farben und Zeit) bleibt im Browser gespeichert.
   Hell/Dunkel folgt dem System.
 
+### Aus einem Bild
+
+**Aus Bild** (oder ein Bild einfach auf die Seite ziehen bzw. mit Strg+V einfügen) liest ein
+Sudoku aus einem Foto oder Screenshot:
+
+- Die Seite sucht das Gitter selbst und zeigt die vier Ecken an. Sitzen sie nicht genau, zieht
+  man sie mit Finger oder Maus an die richtige Stelle; die Vorschau der Gitterlinien zeigt
+  sofort, ob es passt. Die Größe (4×4 bis 16×16) wird erkannt oder lässt sich wählen.
+- **Ziffern erkennen** liest die Ziffern direkt im Browser (ohne Internet). Ergibt das gelesene
+  Rätsel keine Lösung, probiert die Seite bei unsicheren Zellen die zweitbeste Lesart, bis es
+  eindeutig lösbar ist.
+- Danach öffnet sich der Editor: Das Bild liegt zum Vergleich blass unter dem Gitter, unsichere
+  oder korrigierte Zellen sind markiert. Fehler überschreibt man einfach, **Stimmt so – spielen**
+  startet das Rätsel.
+- **Mit Claude lesen** (nur in der Claude-Ansicht der Seite) liest zusätzlich Varianten-Elemente
+  wie Käfige, Thermometer, Pfeile, Linien, Kropki-Punkte und Außenhinweise. Ungültige Teile der
+  Antwort werden verworfen und im Hinweis genannt.
+
+Im Editor nimmt **Als Text importieren** außerdem einfache Ziffernfolgen (z. B. 81 Zeichen für 9×9, `.`/`0`/`-`
+für leer, Leerzeichen und Rahmen werden ignoriert) oder JSON an.
+
+### Löse-Bot
+
+Der Reiter **Bot** ist ein Chat mit dem Löser:
+
+- Knöpfe für die häufigsten Fragen: **Nächster Schritt** (ab dem eigenen Spielstand, mit
+  „Auf dem Gitter zeigen“, „Was heißt das?“ und „eintragen“), **Erklär das genauer**, **Was passt in
+  die gewählte Zelle?**, **Hab ich Fehler?**, **Wie schwer ist es?**
+- **Löse es Schritt für Schritt vor** spielt den ganzen Lösungsweg auf dem Gitter ab – langsam,
+  mittel oder schnell, mit Pause, Einzelschritt und „Bis zum Ende“. Ein Tipp aufs Gitter hält an.
+- Freie Fragen („Was ist ein X-Wing?“, „Was passt in Z3S4?“, „Welche Regeln gelten?“) beantwortet
+  der Bot selbst. In der Claude-Ansicht antwortet Claude auf beliebige Fragen und benutzt dabei
+  die Werkzeuge der Seite (nächster Schritt, Kandidaten, Prüfen, Hervorheben, Eintragen,
+  Vorspielen). Ohne Claude funktioniert alles andere genauso.
+
 ### Eigene Rätsel bauen
 
 **Bearbeiten** öffnet den Editor mit dem aktuellen Rätsel (oder **Leer anlegen** für eine neue
@@ -48,7 +83,8 @@ Außenhinweise (Sandwich, Hochhaus, Nummerierte Räume, Außen-Sudoku), Little K
 Magisches Quadrat, Indizierung und Radierer. Globale Regeln (Diagonalen, Windoku, Anti-Springer,
 Anti-König, Anti-Dame, Non-Consecutive, Disjunkte Gruppen, Torus, Asterisk, Girandola,
 Center Dot, Argyle, Nebel, negative Kropki/XV) sind Schalter. **Eindeutigkeit prüfen** zählt die
-Lösungen und bewertet die Schwierigkeit; JSON lässt sich exportieren und importieren.
+Lösungen und bewertet die Schwierigkeit; JSON lässt sich exportieren und importieren. Ein Rätsel
+aus der Zeitung oder vom Bildschirm holt man am schnellsten mit **Aus Bild**.
 
 **Auf der Kommandozeile** (Node.js ≥ 16):
 
@@ -186,6 +222,10 @@ ist. Das Erzeugen lässt sich in der Oberfläche jederzeit abbrechen.
 
 Deconstruction-Sudoku ist noch nicht enthalten: Dafür gibt es keine einheitliche Regel.
 
+Die Bilderkennung im Browser liest Ziffern in gedruckten oder digitalen Gittern gut; bei
+Handschrift, starkem Schatten oder stark gewölbtem Papier lohnt der Blick auf das unterlegte
+Bild. Varianten-Elemente (Käfige, Linien, Punkte …) liest nur „Mit Claude lesen“.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -201,6 +241,9 @@ Deconstruction-Sudoku ist noch nicht enthalten: Dafür gibt es keine einheitlich
 | `js/rules.js` | Regeltexte für jedes Rätsel |
 | `js/examples.js` | Beispielrätsel (erzeugt mit `tools/make-examples.js`) |
 | `js/board.js` | Zeichnet das Gitter mit allen Varianten-Elementen als SVG |
+| `js/ocr.js` | Bilderkennung: Gitter finden, entzerren, Größe und Ziffern lesen |
+| `js/import.js` | Dialog „Aus Bild“, Reparatur über den Löser, Lesen mit Claude |
+| `js/bot.js` | Löse-Bot: Chat, Erklärungen, Vorspielen, Claude mit Seiten-Werkzeugen |
 | `js/app.js`, `index.html`, `style.css` | Oberfläche: Spielen, Tipps, Lösungsweg, Bibliothek, Editor |
 | `js/worker.js` | Hintergrund-Thread für Löser und Generator |
 | `cli.js` | Kommandozeile |

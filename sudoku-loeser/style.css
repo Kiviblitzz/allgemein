@@ -252,7 +252,54 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .row>.btn{padding:8px 10px}
 body.editing #b-new{display:none}
 
+
+/* Bild-Import */
+.impbox{max-width:1000px}
+.drop{border:3px dashed var(--edge);border-radius:16px;padding:28px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;background:var(--panel2)}
+.drop svg{width:64px;height:64px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
+.drop p{margin:0;max-width:52ch}
+.sm{font-size:14px;color:var(--ink2)}
+p.sm{margin:0}
+.impwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,280px);gap:16px;align-items:start}
+.stage{position:relative;line-height:0;border:2px solid var(--edge);border-radius:12px;overflow:hidden;background:#fff;justify-self:center;max-width:100%}
+.stage canvas{display:block;max-width:100%;max-height:68vh;width:auto;height:auto}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.stage .q{fill:rgba(229,67,42,.08);stroke:var(--accent);stroke-linejoin:round}
+.stage .qi{fill:none;stroke:var(--accent);opacity:.75}
+.stage .h{fill:var(--accent);stroke:#fff;stroke-width:3;opacity:.9;cursor:grab}
+.impside{display:flex;flex-direction:column;gap:10px}
+.impside select{min-height:44px;border:2px solid var(--edge);border-radius:10px;background:var(--panel);padding:6px 10px}
+body.dropping::after{content:"Bild hier ablegen";position:fixed;inset:12px;border:4px dashed var(--ink);border-radius:20px;background:light-dark(rgba(255,250,240,.85),rgba(25,24,20,.85));display:flex;align-items:center;justify-content:center;font:800 32px Figtree,sans-serif;z-index:30;pointer-events:none}
+.ulrow{align-items:center}
+#e-note-t.warn{color:light-dark(#b2361f,#ff8a73);font-weight:600}
+.ulrow label{display:flex;align-items:center;gap:8px;font-weight:600;flex:1 1 auto}
+.board .ulimg{opacity:.42;mix-blend-mode:multiply}
+:root[data-theme=dark] .board .ulimg{mix-blend-mode:normal;opacity:.3}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .board .ulimg{mix-blend-mode:normal;opacity:.3}}
+
+/* Löse-Bot */
+.chat{display:flex;flex-direction:column;gap:10px;max-height:min(52vh,560px);min-height:200px;overflow-y:auto;padding:2px 2px 6px;overscroll-behavior:contain}
+.bub{max-width:92%;border-radius:14px;padding:9px 12px;display:flex;flex-direction:column;gap:6px}
+.bub p,.bub ul{margin:0}
+.bub ul{padding-left:20px}
+.bub.bot{align-self:flex-start;background:var(--panel2);border:2px solid var(--edge);border-top-left-radius:4px}
+.bub.me{align-self:flex-end;background:var(--ink);color:var(--panel);border-top-right-radius:4px;font-weight:600}
+.bub.wait p{display:flex;align-items:center;gap:8px;color:var(--ink2)}
+.bub .tech{font-weight:800}
+.bacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:2px solid var(--edge);border-radius:999px;background:var(--panel);padding:6px 12px;min-height:40px;font-weight:650;cursor:pointer}
+.chips button:hover{background:var(--panel2)}
+.botform{display:flex;gap:8px}
+.botform input{flex:1;min-height:44px;border:2px solid var(--edge);border-radius:10px;background:var(--cell);padding:6px 12px;font-size:16px}
+.botplay{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:2px solid var(--pen);border-radius:12px;padding:8px;background:light-dark(#eef3ff,#1f2738)}
+.botplay .speed{display:flex;align-items:center;gap:6px;font-weight:600;margin-left:auto}
+.botplay select,.bnote select{border:2px solid var(--edge);border-radius:8px;background:var(--panel);padding:4px 6px;min-height:36px}
+.bnote{margin:0;font-size:14px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bnote label{display:flex;align-items:center;gap:6px}
+
 @media (max-width:980px){
+  .impwork{grid-template-columns:minmax(0,1fr)}
   .wrap{grid-template-columns:minmax(0,1fr)}
   .boardwrap{position:static}
   .board{max-height:none}
@@ -271,6 +318,9 @@ body.editing #b-new{display:none}
   .side{padding:10px;border-radius:12px}
   .tab{min-height:40px}
   .key{min-height:48px;font-size:24px}
+  .sm-h{display:none}
+  .impwork{grid-template-columns:minmax(0,1fr)}
+  .chat{max-height:46vh}
 }
 @media (pointer:coarse){.mode kbd,.keys{display:none}.mode{min-height:44px}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
