@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku-Werkstatt</title>
+<meta name="claude:search" content="Sudoku-Spiel, Sudoku-Löser und Rätsel-Editor für über 60 Varianten wie Killer, Thermo, Sandwich, Kropki, Flüsterlinien, Samurai und Jigsaw. Man spielt auf einem großen Gitter mit Notizen, Zellfarben und intelligenten Hervorhebungen, liest Rätsel aus einem Foto oder Bildschirmfoto ein und fragt einen Löse-Bot im Chat nach dem nächsten Schritt oder lässt ihn vorlösen. Ähnlich wie SudokuPad, mit Bilderkennung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="5" class="lg-b"/><path d="M11.3 2v28M20.7 2v28M2 11.3h28M2 20.7h28" class="lg-l"/><text x="16" y="21" class="lg-t">7</text></svg>
+    <span>Sudoku-Werkstatt</span>
+  </div>
+  <div class="ptitle">
+    <h1 id="p-title">Sudoku</h1>
+    <span id="p-meta"></span>
+  </div>
+  <nav class="topbtns">
+    <button id="b-lib" class="btn">Rätsel<span class="lg"> wählen</span></button>
+    <button id="b-new" class="btn"><span class="lg">Neues </span>Zufall<span class="sm-h">srätsel</span></button>
+    <button id="b-img" class="btn"><span class="lg">Aus </span>Bild</button>
+    <button id="b-edit" class="btn">Bearbeiten</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="boardwrap">
+    <div class="bhead">
+      <span id="timer" class="timer">0:00</span>
+      <span id="status" class="status"></span>
+    </div>
+    <div class="bframe" id="bframe">
+      <svg id="board" class="board" role="img" aria-label="Sudoku-Gitter"></svg>
+    </div>
+    <div id="pv" class="pvbar" hidden>
+      <span id="pv-text"></span>
+      <span class="pvbtns">
+        <button id="pv-prev" class="btn sm" aria-label="Vorheriger Schritt">◀</button>
+        <button id="pv-next" class="btn sm" aria-label="Nächster Schritt">▶</button>
+        <button id="pv-close" class="btn sm">Zurück zum Spiel</button>
+      </span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="play" role="tab">Spielen</button>
+      <button class="tab" data-tab="bot" role="tab">Bot</button>
+      <button class="tab" data-tab="rules" role="tab">Regeln</button>
+      <button class="tab" data-tab="path" role="tab">Lösungsweg</button>
+      <button class="tab" data-tab="edit" role="tab" hidden>Editor</button>
+    </div>
+
+    <div class="tp" id="t-play">
+      <div class="modes" id="modes">
+        <button data-mode="digit" class="mode on">Ziffer <kbd>Z</kbd></button>
+        <button data-mode="corner" class="mode">Ecke <kbd>X</kbd></button>
+        <button data-mode="center" class="mode">Mitte <kbd>C</kbd></button>
+        <button data-mode="color" class="mode">Farbe <kbd>V</kbd></button>
+      </div>
+      <div id="pad" class="pad"></div>
+      <div class="row">
+        <button id="b-undo" class="btn">Rückgängig</button>
+        <button id="b-redo" class="btn">Wiederholen</button>
+        <button id="b-clear" class="btn">Löschen</button>
+      </div>
+      <div class="row">
+        <button id="b-hint" class="btn primary">Tipp</button>
+        <button id="b-check" class="btn">Prüfen</button>
+      </div>
+      <div id="hint" class="hint" hidden></div>
+      <div id="msg" class="msg" role="status"></div>
+      <fieldset class="opts">
+        <legend>Hilfen</legend>
+        <label><input type="checkbox" id="o-same" checked> Gleiche Ziffern hervorheben</label>
+        <label><input type="checkbox" id="o-seen" checked> Gesehene Zellen tönen</label>
+        <label><input type="checkbox" id="o-conflicts" checked> Regelverstöße rot zeigen</label>
+        <label><input type="checkbox" id="o-clean" checked> Notizen automatisch bereinigen</label>
+        <label><input type="checkbox" id="o-auto"> Kandidaten automatisch anzeigen</label>
+        <label><input type="checkbox" id="o-errors"> Falsche Ziffern sofort zeigen</label>
+        <label id="o-fog-l" hidden><input type="checkbox" id="o-fog" checked> Nebel</label>
+      </fieldset>
+      <div class="row">
+        <button id="b-fill" class="btn">Kandidaten notieren</button>
+        <button id="b-restart" class="btn">Neu beginnen</button>
+        <button id="b-reveal" class="btn">Lösung eintragen</button>
+      </div>
+      <p class="keys">Tastatur: Ziffern tippen · <kbd>Shift</kbd> Ecke · <kbd>Strg</kbd> Mitte · Pfeiltasten bewegen · Ziehen oder <kbd>Strg</kbd>-Klick wählt mehrere Zellen · Doppelklick wählt alle gleichen Ziffern bzw. Farben · <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig</p>
+    </div>
+
+    <div class="tp" id="t-bot" hidden>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <div id="bot-play" class="botplay" hidden>
+        <button id="bot-pause" class="btn sm">Pause</button>
+        <button id="bot-next" class="btn sm">Ein Schritt</button>
+        <button id="bot-end" class="btn sm">Stopp</button>
+        <label class="speed">Tempo <select id="bot-speed"><option value="slow">langsam</option><option value="mid" selected>mittel</option><option value="fast">schnell</option></select></label>
+      </div>
+      <div id="bot-chips" class="chips">
+        <button data-q="step">Nächster Schritt</button>
+        <button data-q="explain">Erklär das genauer</button>
+        <button data-q="cell">Was passt in die gewählte Zelle?</button>
+        <button data-q="check">Hab ich Fehler?</button>
+        <button data-q="rate">Wie schwer ist es?</button>
+        <button data-q="auto">Löse es Schritt für Schritt vor</button>
+      </div>
+      <form id="bot-form" class="botform" autocomplete="off">
+        <input id="bot-in" type="text" placeholder="Frag den Bot, z. B. „Was ist ein X-Wing?“" aria-label="Nachricht an den Bot">
+        <button class="btn primary" type="submit">Senden</button>
+        <button id="bot-stop" class="btn" type="button" hidden>Stopp</button>
+      </form>
+      <p class="bnote"><span id="bot-note"></span> <label id="bot-tierl" hidden>Claude antwortet <select id="bot-tier"><option value="quick">schnell</option><option value="deep">gründlich</option></select></label></p>
+    </div>
+
+    <div class="tp" id="t-rules" hidden>
+      <ol id="rules" class="rules"></ol>
+      <p id="rinfo" class="rinfo"></p>
+    </div>
+
+    <div class="tp" id="t-path" hidden>
+      <p class="pnote">Der Löser geht vor wie ein Mensch: immer die leichteste Technik zuerst. Klicke einen Schritt an, um ihn auf dem Gitter zu sehen.</p>
+      <div class="row">
+        <button id="b-path" class="btn primary">Lösungsweg berechnen</button>
+        <button id="b-take" class="btn" disabled>Bis hier übernehmen</button>
+      </div>
+      <div id="psum" class="psum"></div>
+      <ol id="steps" class="steps"></ol>
+    </div>
+
+    <div class="tp" id="t-edit" hidden>
+      <div id="e-note" class="hint" hidden>
+        <h3>Aus dem Bild gelesen</h3>
+        <p id="e-note-t"></p>
+        <div id="e-ul" class="row ulrow" hidden>
+          <label><input type="checkbox" id="e-ulc" checked> Bild unterlegen</label>
+          <button id="e-unmark" class="btn sm">Markierungen aus</button>
+        </div>
+        <div class="row"><button id="e-play2" class="btn primary">Stimmt so – spielen</button></div>
+      </div>
+      <div class="egrp">
+        <label for="e-layout" class="lbl">Form</label>
+        <div class="row">
+          <select id="e-layout"></select>
+          <button id="e-newgrid" class="btn">Leer anlegen</button>
+        </div>
+      </div>
+      <div class="egrp">
+        <span class="lbl">Werkzeug</span>
+        <div id="e-tools" class="tools"></div>
+        <div class="topts">
+          <select id="e-line" aria-label="Linienart" hidden></select>
+          <select id="e-otype" aria-label="Art des Außenhinweises" hidden>
+            <option value="sandwich">Sandwich</option><option value="skyscraper">Hochhaus</option>
+            <option value="room">Nummerierter Raum</option><option value="outside">Außen-Sudoku</option>
+          </select>
+          <select id="e-lkdir" aria-label="Richtung" hidden>
+            <option value="dr">Richtung ↘</option><option value="dl">Richtung ↙</option><option value="ur">Richtung ↗</option><option value="ul">Richtung ↖</option>
+          </select>
+          <select id="e-ixtype" aria-label="Art der Indizierung" hidden>
+            <option value="col">Spalten-Indizierung</option><option value="row">Zeilen-Indizierung</option><option value="box">Block-Indizierung</option>
+          </select>
+          <select id="e-brush" aria-label="Region" hidden></select>
+          <input id="e-val" type="text" placeholder="Wert" aria-label="Wert" hidden>
+          <button id="e-apply" class="btn" hidden>Auswahl übernehmen</button>
+        </div>
+        <p id="e-help" class="ehelp"></p>
+      </div>
+      <details class="egrp" open>
+        <summary>Zusatzregeln</summary>
+        <div id="e-flags" class="flags"></div>
+      </details>
+      <div id="e-msg" class="msg" role="status"></div>
+      <div class="row">
+        <button id="e-check" class="btn">Eindeutigkeit prüfen</button>
+        <button id="e-play" class="btn primary">Fertig – spielen</button>
+      </div>
+      <details class="egrp">
+        <summary>Als Text importieren / exportieren</summary>
+        <textarea id="e-json" rows="7" spellcheck="false" aria-label="Rätsel als Text oder JSON" placeholder="Ziffernfolge einfügen, z. B. 53..7....6..195… (Punkt oder 0 = leer), oder JSON"></textarea>
+        <div class="row">
+          <button id="e-export" class="btn">Exportieren</button>
+          <button id="e-copy" class="btn">Kopieren</button>
+          <button id="e-import" class="btn">Importieren</button>
+        </div>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<div id="lib" class="overlay" hidden>
+  <div class="libbox" role="dialog" aria-modal="true" aria-labelledby="lib-h">
+    <div class="libhead">
+      <h2 id="lib-h">Rätsel wählen</h2>
+      <input id="lib-q" type="search" placeholder="Variante suchen …" aria-label="Variante suchen">
+      <button id="lib-close" class="btn">Schließen</button>
+    </div>
+    <p class="libnote">Jedes Beispiel ist eindeutig und ohne Raten lösbar. „Neu“ erzeugt ein frisches Zufallsrätsel derselben Variante.</p>
+    <div id="lib-list" class="liblist"></div>
+  </div>
+</div>
+<div id="imp" class="overlay" hidden>
+  <div class="libbox impbox" role="dialog" aria-modal="true" aria-labelledby="imp-h">
+    <div class="libhead">
+      <h2 id="imp-h">Rätsel aus einem Bild</h2>
+      <button id="imp-close" class="btn">Schließen</button>
+    </div>
+    <div id="imp-drop" class="drop">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="4"/><circle cx="18" cy="21" r="4"/><path d="M8 34l11-10 8 7 6-5 9 8"/></svg>
+      <p><b>Foto oder Bildschirmfoto</b> eines Sudokus hierher ziehen, mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen oder auswählen.</p>
+      <button id="imp-pick" class="btn primary">Bild auswählen</button>
+      <input id="imp-file" type="file" accept="image/*" hidden>
+      <p class="sm">Die Ziffern werden direkt im Browser gelesen; das Bild verlässt dein Gerät dabei nicht.</p>
+    </div>
+    <div id="imp-work" class="impwork" hidden>
+      <div class="stage"><canvas id="imp-cv"></canvas><svg id="imp-quad" preserveAspectRatio="none" aria-label="Ecken des Gitters"></svg></div>
+      <div class="impside">
+        <label class="lbl" for="imp-size">Gittergröße</label>
+        <select id="imp-size"><option value="0">automatisch</option><option value="4">4×4</option><option value="6">6×6</option><option value="8">8×8</option><option value="9">9×9</option><option value="12">12×12</option><option value="16">16×16</option></select>
+        <button id="imp-local" class="btn primary">Ziffern erkennen</button>
+        <button id="imp-ai" class="btn" hidden>Mit Claude lesen</button>
+        <p id="imp-ai-note" class="sm" hidden>Claude liest auch Käfige, Linien, Pfeile, Punkte, Außenhinweise und Regeltexte. Dafür geht das Bild an Claude.</p>
+        <button id="imp-stop" class="btn" hidden>Abbrechen</button>
+        <div id="imp-msg" class="msg" role="status"></div>
+        <button id="imp-other" class="btn">Anderes Bild</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="busy" class="overlay busy" hidden><div class="busybox"><span class="spin"></span><span id="busy-t">Einen Moment …</span><button id="busy-x" class="btn sm">Abbrechen</button></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/state.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/techniques.js"></script>
+<script src="js/chains.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/schroedinger.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/board.js"></script>
+<script src="js/ocr.js"></script>
+<script src="js/app.js"></script>
+<script src="js/import.js"></script>
+<script src="js/bot.js"></script>
+</body>
+</html>
